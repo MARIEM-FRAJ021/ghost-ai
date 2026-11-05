@@ -4,17 +4,18 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- Feature 03: Authentication (complete)
+- Feature 04: Project dialogs and sidebar actions (complete)
 
 ## Current Goal
 
-- None. Feature 03 is implemented and verified.
+- None. Feature 04 is implemented and verified using mock data only.
 
 ## Completed
 
 - 01-design-system: shadcn/ui primitives (Button, Card, Dialog, Input, Tabs, Textarea, ScrollArea), lucide-react, `cn()` in `lib/utils.ts`, and dark theme tokens in `globals.css`. Foundation `components/ui/*` files were left unmodified.
 - 02-editor: fixed-height editor navbar, floating project sidebar, and dialog pattern. No product dialogs.
 - 03-auth: Clerk authentication integration. `ClerkProvider` wraps root layout with `@clerk/ui/themes` `dark` base theme and CSS variable appearance overrides. `proxy.ts` defines route protection and redirects `/` (authenticated to `/editor`, unauthenticated to `/sign-in`). Sign-in (`/sign-in`) and sign-up (`/sign-up`) pages with minimal two-panel layout on large screens and form-only on small screens using CSS variable tokens. `UserButton` mounted in editor navbar right section.
+- 04-project-dialogs: minimal `/editor` home with a New Project action; shared create, rename, and destructive delete dialogs; live slug preview in both create and rename dialogs (same slug logic); slug generation is Unicode-aware so non-ASCII names (create and rename) produce a slug and can be submitted; owned/shared mock project lists with actions only on owned projects; and a mobile sidebar scrim that closes on outside tap. All changes remain in client state without API calls or persistence.
 
 ## In Progress
 
@@ -22,7 +23,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Next Up
 
-- Feature 04: Project creation, management, and canvas integration (as specified in upcoming feature specs).
+- Feature 05: To be determined by the next feature spec.
 
 ## Open Questions
 
@@ -54,5 +55,5 @@ Update this file whenever the current phase, active feature, or implementation s
 ## Session Notes
 
 - `npx tsc --noEmit` and `npx eslint components/editor` passed.
-- Navbar and sidebar are mounted via `components/editor/editor-shell.tsx` (client, owns sidebar state) in `app/editor/layout.tsx`. `app/editor/page.tsx` is an empty placeholder for the future canvas.
-- New Project is a full-width button only. It does not open a dialog.
+- Navbar and sidebar are mounted via `components/editor/editor-shell.tsx` (client, owns sidebar state) in `app/editor/layout.tsx`. `app/editor/page.tsx` renders the project home until a project canvas is implemented.
+- Feature 04 dialog and project actions use local mock state only; no API calls or persistence were added.
