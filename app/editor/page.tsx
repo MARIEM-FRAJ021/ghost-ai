@@ -1,3 +1,5 @@
+import { EditorHome } from "@/components/editor/editor-home";
+
 export default function EditorPage() {
-  return <div className="h-full w-full" />;
+  return <EditorHome />;
 }
