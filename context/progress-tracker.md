@@ -4,11 +4,11 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- Feature 04: Project dialogs and sidebar actions (complete)
+- Feature 06: Project APIs complete (see Completed)
 
 ## Current Goal
 
-- None. Feature 04 is implemented and verified using mock data only.
+- None. Feature 06 is implemented and verified.
 
 ## Completed
 
@@ -16,14 +16,15 @@ Update this file whenever the current phase, active feature, or implementation s
 - 02-editor: fixed-height editor navbar, floating project sidebar, and dialog pattern. No product dialogs.
 - 03-auth: Clerk authentication integration. `ClerkProvider` wraps root layout with `@clerk/ui/themes` `dark` base theme and CSS variable appearance overrides. `proxy.ts` defines route protection and redirects `/` (authenticated to `/editor`, unauthenticated to `/sign-in`). Sign-in (`/sign-in`) and sign-up (`/sign-up`) pages with minimal two-panel layout on large screens and form-only on small screens using CSS variable tokens. `UserButton` mounted in editor navbar right section.
 - 04-project-dialogs: minimal `/editor` home with a New Project action; shared create, rename, and destructive delete dialogs; live slug preview in both create and rename dialogs (same slug logic); slug generation is Unicode-aware so non-ASCII names (create and rename) produce a slug and can be submitted; owned/shared mock project lists with actions only on owned projects; and a mobile sidebar scrim that closes on outside tap. All changes remain in client state without API calls or persistence.
+- 05-prisma: `prisma/models/project.prisma` with `ProjectStatus` enum (`DRAFT`, `ARCHIVED`), `Project` (Clerk `ownerId`, `name`, optional `description`, `status`, `canvasJsonPath`, timestamps; indexed on `ownerId` and `createdAt`) and `ProjectCollaborator` (cascade-delete relation, `email`, `createdAt`; unique `projectId+email`; indexes on `email` and `projectId+createdAt`). `lib/prisma.ts` exports a cached singleton (cached on `globalThis` outside production): Accelerate for `prisma+postgres://` URLs, otherwise `@prisma/adapter-pg`. Added `@prisma/extension-accelerate`. Migration `init_projects` applied and client generated to `app/generated/prisma`. `prisma7.config.ts` now also loads `.env.local`; run Prisma CLI with `--config prisma7.config.ts`. `npm run build` passes.
 
-## In Progress
+- 06-project-apis: backend-only REST routes. `GET/POST /api/projects` (`app/api/projects/route.ts`) list the current user's projects and create one (`ownerId` = Clerk user ID, missing/blank name defaults to `Untitled Project`, ID from the schema's `cuid()`). `PATCH/DELETE /api/projects/[projectId]` rename/delete. Unauthenticated requests return `401`; missing project `404`; non-owner mutations `403`; invalid input `400`. Shared helpers in `lib/project-api.ts` (auth, JSON parsing, name validation, owner check). `proxy.ts` no longer calls `auth.protect()` for `/api/*` so handlers return JSON `401` themselves. `lib/prisma.ts` is now typed as `PrismaClient` (the Accelerate/adapter union type was not callable). UI is not wired yet. `npm run build` passes.
 
 - None.
 
 ## Next Up
 
-- Feature 05: To be determined by the next feature spec.
+- Wire the editor UI to the project APIs (to be defined by the next feature spec).
 
 ## Open Questions
 
