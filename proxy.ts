@@ -9,6 +9,9 @@ const isPublicRoute = createRouteMatcher([
   `${signUpUrl}(.*)`,
 ]);
 
+// API handlers authenticate themselves so they can return 401 JSON instead of a protect() redirect/404.
+const isApiRoute = createRouteMatcher(["/api(.*)"]);
+
 export default clerkMiddleware(async (auth, req) => {
   if (req.nextUrl.pathname === "/") {
     const { userId } = await auth();
@@ -18,7 +21,7 @@ export default clerkMiddleware(async (auth, req) => {
     return NextResponse.redirect(new URL(signInUrl, req.url));
   }
 
-  if (!isPublicRoute(req)) {
+  if (!isPublicRoute(req) && !isApiRoute(req)) {
     await auth.protect();
   }
 });
