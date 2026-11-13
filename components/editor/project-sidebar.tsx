@@ -4,14 +4,14 @@ import { Pencil, Plus, Trash2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  useProjectDialogs,
-  type Project,
-} from "@/components/editor/use-project-dialogs";
+import { useProjectDialogs } from "@/components/editor/use-project-dialogs";
+import type { Project } from "@/lib/projects";
 import { cn } from "@/lib/utils";
 
 interface ProjectSidebarProps {
   isOpen: boolean;
+  ownedProjects: Project[];
+  sharedProjects: Project[];
   onClose: () => void;
 }
 
@@ -76,19 +76,14 @@ function EmptyProjects({ message }: { message: string }) {
   );
 }
 
-export function ProjectSidebar({ isOpen, onClose }: ProjectSidebarProps) {
-  const {
-    openCreateDialog,
-    openDeleteDialog,
-    openRenameDialog,
-    projects,
-  } = useProjectDialogs();
-  const ownedProjects = projects.filter(
-    (project) => project.ownership === "owned",
-  );
-  const sharedProjects = projects.filter(
-    (project) => project.ownership === "shared",
-  );
+export function ProjectSidebar({
+  isOpen,
+  ownedProjects,
+  sharedProjects,
+  onClose,
+}: ProjectSidebarProps) {
+  const { openCreateDialog, openDeleteDialog, openRenameDialog } =
+    useProjectDialogs();
 
   return (
     <aside

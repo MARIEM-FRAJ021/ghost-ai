@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import {
   errorResponse,
   getAuthUserId,
+  parseProjectId,
   parseProjectName,
   readJsonBody,
 } from "@/lib/project-api";
@@ -38,9 +39,22 @@ export async function POST(request: Request) {
     return errorResponse(name.error, 400);
   }
 
-  const project = await prisma.project.create({
-    data: { ownerId: userId, name: name.name },
-  });
+  const id = parseProjectId(body.id);
+  if (!id.ok) {
+    return errorResponse(id.error, 400);
+  }
+
+  let project;
+  try {
+    project = await prisma.project.create({
+      data: { id: id.id, ownerId: userId, name: name.name },
+    });
+  } catch (error) {
+    if ((error as { code?: string } | null)?.code === "P2002") {
+      return errorResponse("A project with this id already exists", 409);
+    }
+    throw error;
+  }
 
   return NextResponse.json({ project }, { status: 201 });
 }

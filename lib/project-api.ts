@@ -61,6 +61,30 @@ export function parseProjectName(value: unknown, required: boolean): NameResult 
   return { ok: true, name };
 }
 
+const MAX_PROJECT_ID_LENGTH = 128;
+const PROJECT_ID_PATTERN = /^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u;
+
+export type IdResult =
+  | { ok: true; id: string | undefined }
+  | { ok: false; error: string };
+
+// A client-supplied ID doubles as the Liveblocks room ID; omitted means the schema's cuid().
+export function parseProjectId(value: unknown): IdResult {
+  if (value === undefined || value === null) {
+    return { ok: true, id: undefined };
+  }
+  if (typeof value !== "string") {
+    return { ok: false, error: "id must be a string" };
+  }
+  if (value.length > MAX_PROJECT_ID_LENGTH || !PROJECT_ID_PATTERN.test(value)) {
+    return {
+      ok: false,
+      error: `id must be a hyphen-separated slug of at most ${MAX_PROJECT_ID_LENGTH} characters`,
+    };
+  }
+  return { ok: true, id: value };
+}
+
 export type OwnedProjectResult =
   | { ok: true }
   | { ok: false; response: NextResponse };
