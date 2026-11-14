@@ -4,11 +4,11 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- Feature 06: Project APIs complete (see Completed)
+- Feature 07: Editor home wired to the project APIs (see Completed)
 
 ## Current Goal
 
-- None. Feature 06 is implemented and verified.
+- None. Feature 07 is implemented and verified.
 
 ## Completed
 
@@ -20,11 +20,11 @@ Update this file whenever the current phase, active feature, or implementation s
 
 - 06-project-apis: backend-only REST routes. `GET/POST /api/projects` (`app/api/projects/route.ts`) list the current user's projects and create one (`ownerId` = Clerk user ID, missing/blank name defaults to `Untitled Project`, ID from the schema's `cuid()`). `PATCH/DELETE /api/projects/[projectId]` rename/delete. Unauthenticated requests return `401`; missing project `404`; non-owner mutations `403`; invalid input `400`. Shared helpers in `lib/project-api.ts` (auth, JSON parsing, name validation, owner check). `proxy.ts` no longer calls `auth.protect()` for `/api/*` so handlers return JSON `401` themselves. `lib/prisma.ts` is now typed as `PrismaClient` (the Accelerate/adapter union type was not callable). UI is not wired yet. `npm run build` passes.
 
-- None.
+- 07-wire-editor-home: the sidebar and dialogs now use real data and the project API. `app/editor/layout.tsx` (server) loads owned and shared projects via `lib/projects.ts` (`getOwnedProjects`, `getSharedProjects`; shared = projects where one of the user's verified Clerk emails is a collaborator) and passes both lists through `EditorShell` to `ProjectSidebar`; no client-side initial fetch. New hook `hooks/use-project-actions.ts` owns dialog state and mutations: create (name input, short unique suffix generated on open, Unicode-aware slug, room ID = `slug-suffix` sent as the project `id` via `POST /api/projects`, then navigates to `/editor/<id>` and refreshes), rename (`PATCH`, pre-filled name, refresh), delete (`DELETE`, redirects to `/editor` if the active workspace was deleted, otherwise refresh); API errors show inline in the dialog. `components/editor/use-project-dialogs.tsx` is now a thin context around the hook. Create dialog shows a Room ID preview; the rename dialog no longer shows a slug (ID never changes). `POST /api/projects` accepts an optional `id` (validated slug, max 128 chars, `409` on collision) via `parseProjectId` in `lib/project-api.ts` so the project ID equals the Liveblocks room ID. Mock projects removed. `tsc`, `eslint`, and `npm run build` pass. The `/editor/<id>` workspace route is not implemented yet.
 
 ## Next Up
 
-- Wire the editor UI to the project APIs (to be defined by the next feature spec).
+- Implement the `/editor/[projectId]` workspace route (canvas, Liveblocks room using the project ID, membership check).
 
 ## Open Questions
 

@@ -10,9 +10,10 @@ export function ProjectDialogs() {
     activeDialog,
     closeDialog,
     confirmDelete,
+    error,
     isLoading,
     projectName,
-    projectSlug,
+    roomId,
     selectedProject,
     setProjectName,
     submitProjectForm,
@@ -35,7 +36,9 @@ export function ProjectDialogs() {
       : activeDialog === "rename"
         ? `Rename “${selectedProject?.name ?? ""}” to a new name.`
         : `Are you sure you want to delete “${selectedProject?.name ?? ""}”? This action cannot be undone.`;
-  const canSubmit = projectName.trim().length > 0 && projectSlug.length > 0;
+  const canSubmit =
+    projectName.trim().length > 0 &&
+    (activeDialog === "rename" || roomId.length > 0);
 
   return (
     <EditorDialog
@@ -104,17 +107,29 @@ export function ProjectDialogs() {
               className="text-copy-primary placeholder:text-copy-muted"
             />
           </div>
-          <p
-            className="text-sm text-copy-muted"
-            aria-live="polite"
-            aria-label="Slug preview"
-          >
-            Slug preview:{" "}
-            <span className="font-mono text-copy-secondary">
-              {projectSlug || "Your project slug will appear here"}
-            </span>
-          </p>
+          {activeDialog === "create" ? (
+            <p
+              className="text-sm text-copy-muted"
+              aria-live="polite"
+              aria-label="Room ID preview"
+            >
+              Room ID:{" "}
+              <span className="font-mono text-copy-secondary">
+                {roomId || "Your room ID will appear here"}
+              </span>
+            </p>
+          ) : null}
+          {error ? (
+            <p role="alert" className="text-sm text-state-error">
+              {error}
+            </p>
+          ) : null}
         </form>
+      ) : null}
+      {activeDialog === "delete" && error ? (
+        <p role="alert" className="text-sm text-state-error">
+          {error}
+        </p>
       ) : null}
     </EditorDialog>
   );
