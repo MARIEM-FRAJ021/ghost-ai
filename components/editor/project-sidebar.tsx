@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { useParams } from "next/navigation";
 import { Pencil, Plus, Trash2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -13,18 +15,23 @@ interface ProjectSidebarProps {
   ownedProjects: Project[];
   sharedProjects: Project[];
   onClose: () => void;
+  activeRoomId?: string;
 }
 
 function ProjectList({
   projects,
   emptyMessage,
+  activeRoomId,
   onRename,
   onDelete,
+  onSelectProject,
 }: {
   projects: Project[];
   emptyMessage: string;
+  activeRoomId?: string;
   onRename: (project: Project) => void;
   onDelete: (project: Project) => void;
+  onSelectProject?: () => void;
 }) {
   if (projects.length === 0) {
     return <EmptyProjects message={emptyMessage} />;
@@ -32,38 +39,58 @@ function ProjectList({
 
   return (
     <ul className="flex flex-col gap-1 overflow-y-auto p-2">
-      {projects.map((project) => (
-        <li
-          key={project.id}
-          className="flex min-h-10 items-center justify-between gap-2 rounded-xl px-3 py-1.5 hover:bg-subtle"
-        >
-          <span className="min-w-0 flex-1 truncate text-sm text-copy-secondary">
-            {project.name}
-          </span>
-          {project.ownership === "owned" ? (
-            <div className="flex shrink-0 items-center gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Rename ${project.name}`}
-                onClick={() => onRename(project)}
-              >
-                <Pencil className="h-4 w-4" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Delete ${project.name}`}
-                onClick={() => onDelete(project)}
-              >
-                <Trash2 className="h-4 w-4 text-state-error" />
-              </Button>
-            </div>
-          ) : null}
-        </li>
-      ))}
+      {projects.map((project) => {
+        const isActive = Boolean(activeRoomId && project.id === activeRoomId);
+
+        return (
+          <li
+            key={project.id}
+            className={cn(
+              "flex min-h-10 items-center justify-between gap-2 rounded-xl px-3 py-1.5 transition-colors",
+              isActive
+                ? "border border-brand/30 bg-accent-dim/40 font-medium text-copy-primary"
+                : "text-copy-secondary hover:bg-subtle hover:text-copy-primary",
+            )}
+          >
+            <Link
+              href={`/editor/${encodeURIComponent(project.id)}`}
+              onClick={onSelectProject}
+              className="flex min-w-0 flex-1 items-center gap-2 truncate text-sm"
+              aria-current={isActive ? "page" : undefined}
+            >
+              {isActive ? (
+                <span
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand shadow-[0_0_8px_var(--accent-primary)]"
+                  aria-hidden="true"
+                />
+              ) : null}
+              <span className="truncate">{project.name}</span>
+            </Link>
+            {project.ownership === "owned" ? (
+              <div className="flex shrink-0 items-center gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Rename ${project.name}`}
+                  onClick={() => onRename(project)}
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Delete ${project.name}`}
+                  onClick={() => onDelete(project)}
+                >
+                  <Trash2 className="h-4 w-4 text-state-error" />
+                </Button>
+              </div>
+            ) : null}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -81,9 +108,19 @@ export function ProjectSidebar({
   ownedProjects,
   sharedProjects,
   onClose,
+  activeRoomId,
 }: ProjectSidebarProps) {
+  const params = useParams<{ roomId?: string }>();
+  const currentRoomId = activeRoomId ?? params?.roomId;
+
   const { openCreateDialog, openDeleteDialog, openRenameDialog } =
     useProjectDialogs();
+
+  function handleSelectProject() {
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      onClose();
+    }
+  }
 
   return (
     <aside
@@ -118,16 +155,20 @@ export function ProjectSidebar({
           <ProjectList
             projects={ownedProjects}
             emptyMessage="No projects yet."
+            activeRoomId={currentRoomId}
             onRename={openRenameDialog}
             onDelete={openDeleteDialog}
+            onSelectProject={handleSelectProject}
           />
         </TabsContent>
         <TabsContent value="shared" className="flex min-h-0 flex-1 flex-col">
           <ProjectList
             projects={sharedProjects}
             emptyMessage="No shared projects yet."
+            activeRoomId={currentRoomId}
             onRename={openRenameDialog}
             onDelete={openDeleteDialog}
+            onSelectProject={handleSelectProject}
           />
         </TabsContent>
       </Tabs>

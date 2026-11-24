@@ -1,24 +1,20 @@
-import { currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 
 import { EditorShell } from "@/components/editor/editor-shell";
+import { getCurrentIdentity } from "@/lib/project-access";
 import { getOwnedProjects, getSharedProjects } from "@/lib/projects";
 
 export default async function EditorLayout({
   children,
 }: LayoutProps<"/editor">) {
-  const user = await currentUser();
-  if (!user) {
+  const identity = await getCurrentIdentity();
+  if (!identity) {
     redirect("/sign-in");
   }
 
-  const emails = user.emailAddresses
-    .filter((email) => email.verification?.status === "verified")
-    .map((email) => email.emailAddress);
-
   const [ownedProjects, sharedProjects] = await Promise.all([
-    getOwnedProjects(user.id),
-    getSharedProjects(user.id, emails),
+    getOwnedProjects(identity.userId),
+    getSharedProjects(identity.userId, identity.verifiedEmails),
   ]);
 
   return (

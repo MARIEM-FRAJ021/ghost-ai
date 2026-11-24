@@ -1,0 +1,67 @@
+import { currentUser } from "@clerk/nextjs/server";
+
+import { prisma } from "@/lib/prisma";
+
+export interface CurrentIdentity {
+  userId: string;
+  primaryEmail: string | null;
+  // Verified addresses only; these are the ones trusted for collaborator matching.
+  verifiedEmails: string[];
+}
+
+export async function getCurrentIdentity(): Promise<CurrentIdentity | null> {
+  const user = await currentUser();
+  if (!user) {
+    return null;
+  }
+
+  return {
+    userId: user.id,
+    primaryEmail: user.primaryEmailAddress?.emailAddress ?? null,
+    verifiedEmails: user.emailAddresses
+      .filter((email) => email.verification?.status === "verified")
+      .map((email) => email.emailAddress),
+  };
+}
+
+export interface ProjectAccess {
+  id: string;
+  name: string;
+  role: "owner" | "collaborator";
+}
+
+// Returns null when the project does not exist or the user has no access,
+// so callers cannot distinguish the two cases.
+export async function getProjectAccess(
+  projectId: string,
+  identity: CurrentIdentity,
+): Promise<ProjectAccess | null> {
+  const project = await prisma.project.findUnique({
+    where: { id: projectId },
+    select: { id: true, name: true, ownerId: true },
+  });
+
+  if (!project) {
+    return null;
+  }
+
+  if (project.ownerId === identity.userId) {
+    return { id: project.id, name: project.name, role: "owner" };
+  }
+
+  if (identity.verifiedEmails.length === 0) {
+    return null;
+  }
+
+  const collaborator = await prisma.projectCollaborator.findFirst({
+    where: {
+      projectId: project.id,
+      email: { in: identity.verifiedEmails, mode: "insensitive" },
+    },
+    select: { id: true },
+  });
+
+  return collaborator
+    ? { id: project.id, name: project.name, role: "collaborator" }
+    : null;
+}
