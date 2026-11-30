@@ -1,6 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { clerkClient } from "@clerk/nextjs/server";
 
 export const DEFAULT_PROJECT_NAME = "Untitled Project";
 export const MAX_PROJECT_NAME_LENGTH = 100;
@@ -105,4 +106,66 @@ export async function requireProjectOwner(
     return { ok: false, response: errorResponse("Forbidden", 403) };
   }
   return { ok: true };
+}
+
+export async function findClerkUserByEmail(
+  email: string,
+): Promise<{ id: string; emailAddresses: Array<{ emailAddress: string; verification?: { status: string } }> } | null> {
+  try {
+    const clerk = await clerkClient();
+    const users = await clerk.users.getUserList({ emailAddress: [email.toLowerCase()], limit: 1 });
+    if (users.data.length === 0) return null;
+
+    const user = users.data[0];
+    const verifiedEmail = user.emailAddresses.find(
+      (e) => e.verification?.status === "verified" && e.emailAddress.toLowerCase() === email.toLowerCase()
+    );
+    if (!verifiedEmail) return null;
+
+    return {
+      id: user.id,
+      emailAddresses: user.emailAddresses.map(e => ({
+        emailAddress: e.emailAddress,
+        verification: e.verification ?? undefined,
+      })),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function searchClerkUsers(
+  query: string,
+  excludeEmails: string[] = [],
+): Promise<Array<{ id: string; name: string | null; email: string; imageUrl: string }>> {
+  try {
+    const clerk = await clerkClient();
+    const lowerQuery = query.toLowerCase();
+    const excludeSet = new Set(excludeEmails.map(e => e.toLowerCase()));
+
+    const users = await clerk.users.getUserList({
+      query: lowerQuery,
+      limit: 10
+    });
+
+    return users.data
+      .filter(user => {
+        const verifiedEmail = user.emailAddresses.find(
+          e => e.verification?.status === "verified"
+        );
+        return verifiedEmail && !excludeSet.has(verifiedEmail.emailAddress.toLowerCase());
+      })
+      .map(user => {
+        const name = [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username || null;
+        const verifiedEmail = user.emailAddresses.find(e => e.verification?.status === "verified");
+        return {
+          id: user.id,
+          name,
+          email: verifiedEmail!.emailAddress.toLowerCase(),
+          imageUrl: user.imageUrl,
+        };
+      });
+  } catch {
+    return [];
+  }
 }

@@ -1,0 +1,11 @@
+
+Fix the `/editor` navigation behavior.
+
+**Bug:** When clicking the Go Back button from `/editor/[projectId]` to `/editor`, the AI sidebar is incorrectly displayed, even though it should only be available on `/editor/[projectId]`.
+
+**Expected behavior:**
+- `/editor`: AI sidebar must be hidden.
+- `/editor/[projectId]`: AI sidebar remains available.
+- Clicking Go Back must correctly reset the editor UI state.
+
+Identify and fix the root cause. Keep the changes minimal and avoid unnecessary refactoring. Ensure the sidebar state does not persist when navigating back to `/editor`.

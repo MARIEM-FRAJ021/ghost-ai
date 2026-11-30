@@ -35,7 +35,8 @@
 - Projects can include additional collaborators.
 - Only authenticated users can access protected routes.
 - Only the owner or a collaborator can mutate project resources.
-- Liveblocks room tokens are issued only after verifying project membership.
+- Liveblocks rooms use private default permissions and grant access per authenticated user only after verifying project membership.
+- Removing a collaborator clears only that user's Liveblocks room access and notifies their active connections to disconnect; other room members remain connected.
 
 ## Starter System Designs
 

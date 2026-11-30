@@ -1,0 +1,137 @@
+"use client";
+
+import { useCallback } from "react";
+import { ShapeDragPayload, NodeShape, NODE_COLORS } from "@/types/canvas";
+
+export let nodeCounter = 0;
+
+export function generateNodeId(shape: NodeShape): string {
+  nodeCounter += 1;
+  return `${shape}-${Date.now()}-${nodeCounter}`;
+}
+
+export function getDefaultColor(): { color: string; textColor: string } {
+  const randomIndex = Math.floor(Math.random() * NODE_COLORS.length);
+  const nodeColor = NODE_COLORS[randomIndex];
+  return { color: nodeColor.fill, textColor: nodeColor.text };
+}
+
+interface ShapeItem {
+  shape: NodeShape;
+  label: string;
+  width: number;
+  height: number;
+  icon: React.ReactNode;
+}
+
+const SHAPES: ShapeItem[] = [
+  {
+    shape: "rectangle",
+    label: "Rectangle",
+    width: 180,
+    height: 100,
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5">
+        <rect x="3" y="7" width="18" height="10" rx="2" />
+      </svg>
+    ),
+  },
+  {
+    shape: "diamond",
+    label: "Diamond",
+    width: 140,
+    height: 140,
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5">
+        <path d="M12 3L21 12 12 21 3 12Z" />
+      </svg>
+    ),
+  },
+  {
+    shape: "circle",
+    label: "Circle",
+    width: 100,
+    height: 100,
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5">
+        <circle cx="12" cy="12" r="8" />
+      </svg>
+    ),
+  },
+  {
+    shape: "pill",
+    label: "Pill",
+    width: 160,
+    height: 80,
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5">
+        <path d="M3 12a9 9 0 0 1 18 0v0a9 9 0 0 1-18 0Z" />
+      </svg>
+    ),
+  },
+  {
+    shape: "cylinder",
+    label: "Cylinder",
+    width: 100,
+    height: 140,
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5">
+        <ellipse cx="12" cy="5" rx="7" ry="3" />
+        <path d="M5 5v14" />
+        <path d="M19 5v14" />
+        <ellipse cx="12" cy="19" rx="7" ry="3" />
+      </svg>
+    ),
+  },
+  {
+    shape: "hexagon",
+    label: "Hexagon",
+    width: 120,
+    height: 110,
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5">
+        <path d="M21 12.5V12a9 9 0 0 0-9-9H3.5a9 9 0 0 0 0 18H12a9 9 0 0 0 9-9Z" />
+      </svg>
+    ),
+  },
+];
+
+export function ShapePanel() {
+  const handleDragStart = useCallback(
+    (e: React.DragEvent, shapeItem: ShapeItem) => {
+      const payload: ShapeDragPayload = {
+        shape: shapeItem.shape,
+        width: shapeItem.width,
+        height: shapeItem.height,
+      };
+      e.dataTransfer.setData("application/ghost-shape", JSON.stringify(payload));
+      e.dataTransfer.effectAllowed = "copy";
+    },
+    []
+  );
+
+  return (
+    <div
+      className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50"
+      aria-label="Shape panel"
+      role="toolbar"
+    >
+      <div className="shape-panel flex items-center gap-1 rounded-2xl bg-elevated/90 backdrop-blur-md border border-surface-border/50 p-2 shadow-xl">
+        {SHAPES.map((shapeItem) => (
+          <button
+            key={shapeItem.shape}
+            type="button"
+            draggable
+            onDragStart={(e) => handleDragStart(e, shapeItem)}
+            onDragEnd={() => {}}
+            className="flex h-10 w-10 items-center justify-center rounded-xl text-copy-secondary hover:text-copy-primary hover:bg-subtle transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand cursor-grab active:cursor-grabbing"
+            aria-label={shapeItem.label}
+            title={shapeItem.label}
+          >
+            {shapeItem.icon}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

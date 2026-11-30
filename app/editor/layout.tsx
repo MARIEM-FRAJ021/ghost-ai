@@ -1,24 +1,20 @@
-import { currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 
 import { EditorShell } from "@/components/editor/editor-shell";
+import { getCurrentIdentity } from "@/lib/project-access";
 import { getOwnedProjects, getSharedProjects } from "@/lib/projects";
+import RoomLoading from "./[roomId]/loading";
 
-export default async function EditorLayout({
-  children,
-}: LayoutProps<"/editor">) {
-  const user = await currentUser();
-  if (!user) {
+async function EditorContent({ children }: { children: React.ReactNode }) {
+  const identity = await getCurrentIdentity();
+  if (!identity) {
     redirect("/sign-in");
   }
 
-  const emails = user.emailAddresses
-    .filter((email) => email.verification?.status === "verified")
-    .map((email) => email.emailAddress);
-
   const [ownedProjects, sharedProjects] = await Promise.all([
-    getOwnedProjects(user.id),
-    getSharedProjects(user.id, emails),
+    getOwnedProjects(identity.userId),
+    getSharedProjects(identity.userId, identity.verifiedEmails),
   ]);
 
   return (
@@ -28,5 +24,15 @@ export default async function EditorLayout({
     >
       {children}
     </EditorShell>
+  );
+}
+
+export default function EditorLayout({
+  children,
+}: LayoutProps<"/editor">) {
+  return (
+    <Suspense fallback={<RoomLoading />}>
+      <EditorContent>{children}</EditorContent>
+    </Suspense>
   );
 }

@@ -7,12 +7,15 @@ const signUpUrl = process.env.NEXT_PUBLIC_CLERK_SIGN_UP_URL || "/sign-up";
 const isPublicRoute = createRouteMatcher([
   `${signInUrl}(.*)`,
   `${signUpUrl}(.*)`,
+  "/api/liveblocks-auth(.*)",
 ]);
 
-// API handlers authenticate themselves so they can return 401 JSON instead of a protect() redirect/404.
-const isApiRoute = createRouteMatcher(["/api(.*)"]);
-
 export default clerkMiddleware(async (auth, req) => {
+  // Skip Clerk authentication for Liveblocks auth endpoint entirely
+  if (req.nextUrl.pathname.startsWith("/api/liveblocks-auth")) {
+    return NextResponse.next();
+  }
+
   if (req.nextUrl.pathname === "/") {
     const { userId } = await auth();
     if (userId) {
@@ -21,7 +24,8 @@ export default clerkMiddleware(async (auth, req) => {
     return NextResponse.redirect(new URL(signInUrl, req.url));
   }
 
-  if (!isPublicRoute(req) && !isApiRoute(req)) {
+  // Don't call auth.protect() for public routes (including liveblocks-auth)
+  if (!isPublicRoute(req)) {
     await auth.protect();
   }
 });
