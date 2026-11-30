@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
 import { AccessDenied } from "@/components/editor/access-denied";
-import { WorkspaceCanvas } from "@/components/editor/workspace-canvas";
+import { CanvasWrapper } from "@/components/editor/canvas-wrapper";
 import { getCurrentIdentity, getProjectAccess } from "@/lib/project-access";
 import { decodeRoomId } from "@/lib/room-id";
 
@@ -33,5 +33,5 @@ async function RoomAccess({
     return <AccessDenied />;
   }
 
-  return <WorkspaceCanvas projectName={access.name} />;
+  return <CanvasWrapper roomId={roomId} />;
 }

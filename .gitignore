@@ -39,5 +39,16 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+# Ignore Claude and Agent configuration
+/.claude/*
+/.agent/*
+
+# Keep Claude skills
+!/.claude/skills/
+!/.claude/skills/**
+
+# Keep Agent skills
+!/.agent/skills/
+!/.agent/skills/**
 
 /app/generated/prisma

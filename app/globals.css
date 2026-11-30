@@ -136,3 +136,268 @@
     @apply font-sans;
   }
 }
+
+/* React Flow dark theme overrides */
+@layer components {
+  /* React Flow base container */
+  .dark .react-flow {
+    background: transparent;
+  }
+
+  .dark .react-flow__renderer-wrapper {
+    background: var(--bg-base);
+  }
+
+  /* Background grid */
+  .dark .react-flow__background {
+    background: var(--bg-base);
+  }
+
+  /* Canvas background */
+  .dark .react-flow__background-lines {
+    stroke: var(--accent-primary);
+  }
+
+  /* Override background pattern colors to use accent-primary for better visibility */
+  .dark .react-flow__background-pattern {
+    --xy-background-pattern-color: var(--accent-primary) !important;
+  }
+
+  /* Ensure the background SVG uses the accent color for pattern */
+  .dark .react-flow__background {
+    --xy-background-color: var(--bg-base) !important;
+    --xy-background-pattern-color: var(--accent-primary) !important;
+  }
+
+  /* React Flow dot pattern - dots use fill */
+  .dark .react-flow__background-pattern.dots {
+    fill: #ffffff;
+    opacity: 0.8;
+  }
+
+  /* Line pattern - lines use stroke */
+  .dark .react-flow__background-pattern.lines {
+    stroke: var(--accent-primary) !important;
+  }
+
+  /* Cross pattern - crosses use stroke */
+  .dark .react-flow__background-pattern.cross {
+    stroke: var(--accent-primary) !important;
+  }
+
+  /* Controls container */
+  .dark .react-flow__controls {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xl);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    padding: 4px;
+  }
+
+  .dark .react-flow__controls-button-group {
+    display: flex;
+    flex-direction: row;
+    gap: 4px;
+  }
+
+  /* Control buttons - zoom in/out */
+  .dark .react-flow__control-button {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 8px;
+    color: var(--text-muted);
+    transition: all 0.15s ease;
+  }
+
+  .dark .react-flow__control-button:hover {
+    background: var(--bg-subtle);
+    color: var(--text-primary);
+    border-color: var(--border-default);
+  }
+
+  .dark .react-flow__control-button:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+    border-color: var(--accent-primary);
+  }
+
+  .dark .react-flow__control-button:active {
+    background: var(--accent-primary-dim);
+    color: var(--accent-primary);
+  }
+
+  .dark .react-flow__control-button.react-flow__control-button--touch-enabled {
+    opacity: 1;
+  }
+
+  /* Minimap container */
+  .dark .react-flow__minimap {
+    background: var(--bg-elevated);
+    border: 4px solid var(--border-subtle);
+    border-radius: var(--radius-xl);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  }
+
+  .dark .react-flow__minimap-content {
+    background: var(--bg-base);
+    border-radius: var(--radius-xl);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .dark .react-flow__minimap-mask {
+    background: rgba(0, 0, 0, 0.4);
+    border: none;
+  }
+
+  /* Minimap nodes */
+  .dark .react-flow__minimap-node {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-default);
+    border-radius: 2px;
+  }
+
+  .dark .react-flow__minimap-selected-node {
+    background: var(--accent-primary-dim);
+    border: 1px solid var(--accent-primary);
+  }
+
+  /* Edge path */
+  .dark .react-flow__edge-path {
+    stroke: var(--border-default);
+    stroke-width: 1.5px;
+  }
+
+  /* Connection line */
+  .dark .react-flow__connection-line {
+    stroke: var(--accent-primary);
+    stroke-width: 2px;
+  }
+
+  .dark .react-flow__connection-line--show {
+    opacity: 1;
+  }
+
+  /* Pane */
+  /* .dark .react-flow__pane {
+    background: var(--bg-base);
+  } */
+
+  .react-flow {
+  --xy-background-color: var(--bg-base);
+}
+
+  /* Attribution - hide it */
+  .dark .react-flow__attribution {
+    display: none;
+  }
+
+  /* Node handles - make them always visible */
+  .dark .react-flow__handle {
+    fill: var(--accent-primary);
+    stroke: var(--bg-base);
+    stroke-width: 2px;
+    opacity: 1;
+    transition: opacity 0.15s ease;
+  }
+
+  /* Target handles */
+  .dark .react-flow__target-handle {
+    border: 1px solid var(--bg-base);
+    transition: border-color 0.15s ease;
+  }
+
+  .dark .react-flow__target-handle.drop-active {
+    border-color: var(--accent-primary);
+  }
+
+  /* Selector handles */
+  .dark .react-flow__selection-handle {
+    background: var(--accent-primary);
+    border: 1px solid var(--bg-base);
+    border-radius: var(--radius-sm);
+  }
+
+  /* Selection background */
+  .dark .react-flow__selection-background {
+    fill: var(--accent-primary-dim);
+    stroke: var(--accent-primary);
+    stroke-width: 1;
+  }
+
+  /* Nodes */
+  .dark .react-flow__node {
+    cursor: move;
+  }
+
+  .dark .react-flow__node-draggable {
+    cursor: grab;
+  }
+
+  .dark .react-flow__node-dragged {
+    cursor: grabbing;
+  }
+
+  /* Edges */
+  .dark .react-flow__edge {
+    cursor: pointer;
+  }
+
+  .dark .react-flow__edge-path--selected {
+    stroke: var(--accent-primary);
+    stroke-width: 2.5px;
+  }
+
+  /* Controls wrapper for additional styling */
+  .dark .react-flow__controls-wrapper {
+    position: absolute;
+    bottom: 16px;
+    right: 16px;
+  }
+
+  /* Minimap wrapper */
+  .dark .react-flow__minimap-wrapper {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+  }
+
+  /* Shape panel dark theme */
+  .dark .shape-panel {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-2xl);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  }
+
+  .dark .shape-panel button {
+    background: transparent;
+    color: var(--text-secondary);
+    border-radius: var(--radius-lg);
+    transition: all 0.15s ease;
+    border: 1px solid transparent;
+  }
+
+  .dark .shape-panel button:hover {
+    background: var(--bg-subtle);
+    color: var(--text-primary);
+    border-color: var(--border-subtle);
+  }
+
+  .dark .shape-panel button:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+  }
+
+  .dark .shape-panel button:active {
+    background: var(--accent-primary-dim);
+    color: var(--accent-primary);
+  }
+
+  /* Ensure drag preview matches dark theme */
+  .dark [data-drag-preview] {
+    background: var(--bg-elevated) !important;
+    border: 1px solid var(--border-subtle) !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4) !important;
+  }
+}
