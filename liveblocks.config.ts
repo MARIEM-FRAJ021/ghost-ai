@@ -1,6 +1,8 @@
 // Define Liveblocks types for your application
 // https://liveblocks.io/docs/api-reference/liveblocks-react#Typing-your-data
 import { LiveMap, LiveObject } from "@liveblocks/client";
+import type { LiveblocksEdge } from "@liveblocks/react-flow";
+import type { CanvasEdge } from "@/types/canvas";
 
 declare global {
   interface Liveblocks {
@@ -17,7 +19,7 @@ declare global {
     Storage: {
       flow: LiveObject<{
         nodes: LiveMap<string, LsonNode>;
-        edges: LiveMap<string, LsonEdge>;
+        edges: LiveMap<string, LiveblocksEdge<CanvasEdge>>;
       }>;
     };
 
@@ -63,19 +65,6 @@ type LsonNodeData = {
   shape: string;
   width?: number;
   height?: number;
-};
-
-// LSON-compatible edge data type for Liveblocks storage (must be JSON-serializable)
-type LsonEdge = {
-  id: string;
-  source: string;
-  target: string;
-  type?: string;
-  data: LsonEdgeData;
-};
-
-type LsonEdgeData = {
-  label?: string;
 };
 
 export {};

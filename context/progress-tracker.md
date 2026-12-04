@@ -4,13 +4,19 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- Canvas issues fix — Drag-and-drop pipeline and dark UI styling complete
+- 18-starter-template — Starter template library and canvas import complete
 
 ## Current Goal
 
-- Verify the share dialog with signed-in owner and collaborator accounts.
+- Verify template previews, modal import, canvas replacement, and browser fit-view behavior.
 
 ## Completed
+
+- 18-starter-template: added shared-type starter template data for microservices, CI/CD, and event-driven diagrams; added a wide, scrollable template dialog with landscape SVG previews fitted to template node bounds and center-to-center edges; styled three compact cards with diagram previews, descriptions, and import actions; added a navbar Templates entry point; and wired template import to atomically clear and replace the existing Liveblocks node/edge maps before fitting the canvas view. `npx tsc --noEmit` passes. `npm run build` compiles and generates the static pages successfully, then exits on a Next.js security-vulnerability upgrade advisory for the installed Next.js version.
+- Starter-template edges now use the custom nodes' valid right-source and left-target handle IDs; added regression coverage that verifies all five Microservices connections reference existing nodes and valid handles. Target handles now render beneath source handles and cannot start connections, preserving stored target-handle IDs while ensuring drag direction matches the gesture.
+- Pending starter-template imports are associated with their originating room and discarded by the canvas consumer if the room does not match.
+- Liveblocks edge selection fix: starter-template edges, legacy migrated edges, and existing flow edges without Liveblocks local state are now converted into Liveblocks edge objects before the canvas mounts. Added a focused regression test verifying converted edges support local selection.
+- Liveblocks data updates: edge label saves now mutate nested LiveObject data or preserve plain JSON fields when normalizing it to LiveObject; node updates read LiveObject data via `toJSON()` and preserve extra fields while retaining the existing full-data update flow. Added regression tests for both edge-data representations.
 
 - Dropdown positioning: search results open above the input/trigger, with viewport-aware maximum height and internal scrolling to prevent clipping and overflow.
 - Share search: hide the results popup until the current query completes, clear previous matches immediately, and ignore stale responses from older queries.
@@ -47,9 +53,19 @@ Update this file whenever the current phase, active feature, or implementation s
   Removed the intermediate wrapper div that was blocking drag events.
 
 - Dark UI styling: Enhanced React Flow controls and minimap styling in `app/globals.css` to match the Ghost AI dark theme. Increased CSS selector specificity using `.dark` variant to ensure proper override of default white backgrounds, added subtle borders and muted icons, implemented consistent hover/focus states, and restored default visibility for node connection handles (pointers) to match previous behavior.
+- 13-node-editing: Added selected-node resize handles with 80x60 minimum dimensions and Liveblocks-backed width, height, and position updates. Added inline label editing with a stable custom node renderer, centered display text and placeholder, a directly overlaid textarea, live synchronized label updates, blur/Escape close behavior, and `nodrag`/`nopan` text and resize interactions. `npx tsc --noEmit` and `npm run build` pass.
+- Node editing and edges follow-up: Added explicit connection handles to custom nodes, a smooth-step Liveblocks-synchronized edge renderer with an arrow marker, and default canvas-edge options for new connections. Preserved each node's shape, border radius, diamond transform, and clip path while inline label editing is active. `npx tsc --noEmit` and `npm run build` pass.
+- Node shape label fix: Root-cause fix for dropped nodes changing shape during label edits. Label, resize, and position mutations now restore the complete known node data fields (label, color, textColor, shape, width, height) instead of spreading Liveblocks object state, which could lose enumerable shape metadata.
+- Cylinder rendering: Replaced the cylinder rectangle/CSS top-radius treatment with a dynamic inline SVG geometry that scales with node width and height. The renderer now shows curved top and bottom elliptical caps, a shaded cylindrical body, vertical wall edges, and a subtle outline at every zoom and resize state.
+- 14-node-color-toolbar: Added a floating toolbar above selected nodes with all 8 predefined background/text color pairs. Swatches show active selection, text-color hover glow, and prevent canvas drag/pan interactions. Selecting a swatch updates both node fields in Liveblocks storage immediately. New nodes now use the neutral default palette pair (`#1F1F1F` / `#EDEDED`) instead of a random pair.
+- Hexagon node controls: Moved the hexagon clip path onto a dedicated decorative background layer so it no longer clips selected-node resize handles or the color toolbar. `npx tsc --noEmit` passes; `npm run build` compiles and generates pages, then exits because the installed Next.js version has a security advisory.
+- Template import loading: Changed the migration spinner to wait only for the initial storage migration, preventing subsequent edge updates from sending the workspace back into a permanent loading state.
+- 16-edge-behavior: Added source and target connection handles on all four sides of every node with hover/focus reveal behavior and loose connection mode. New edges use the `canvasEdge` renderer and an arrowhead. The custom smooth-step renderer uses right-angle routing, a dim rest state, hover/selection brightness, and a 24px interaction hit width. Double-click edge labels open an inline growing input; blur, Enter, and Escape save through the Liveblocks edge `data.label` flow, while saved labels render as pill badges and unlabeled active edges show an `Add label` hint. `npm run build` passes.
+- 17-canvas-ergonomics: Added a bottom-left canvas control bar with animated zoom out, fit view, zoom in, undo, and redo actions. Zoom actions use the React Flow instance; undo/redo use Liveblocks `useUndo`, `useRedo`, `useCanUndo`, and `useCanRedo`. Added `hooks/useKeyboardShortcuts.ts` for `+`/`=`, `-`, `Cmd/Ctrl+Z`, `Cmd/Ctrl+Shift+Z`, and `Cmd/Ctrl+Y`, with editable-field protection. Removed the React Flow minimap and built-in `Controls` UI.
 
 ## Next Up
 
+- Verify canvas zoom, fit view, undo/redo, keyboard shortcuts, and the removal of the minimap in the browser.
 - Verify Feature 09 with signed-in owner and collaborator accounts.
 
 ## Architecture Decisions
@@ -68,3 +84,4 @@ Update this file whenever the current phase, active feature, or implementation s
 - Fixed `/editor/[roomId]` prerendering (`blocking-prerender-dynamic`): the dynamic access (`currentUser()` and the project lookup) runs inside a `<Suspense>` boundary in `app/editor/[roomId]/page.tsx`, with `app/editor/[roomId]/loading.tsx` as the fallback and `app/editor/loading.tsx` for the segment.
 - The project and AI sidebars are positioned as floating overlays on the editor canvas; opening either panel does not change canvas sizing.
 - Feature 09 checks: `npm run build`, `npm run lint`, and `node --test tests/collaborators.test.mjs` passed. Live GET, POST, and DELETE requests returned `401` while signed out. The available browser session was signed out, so authenticated UI and live Clerk enrichment have not been verified.
+- Feature 17 checks: `npm run build` passes. The production build compiles the new control bar and generic React Flow shortcut hook successfully.

@@ -292,13 +292,19 @@
     display: none;
   }
 
-  /* Node handles - make them always visible */
+  /* Node handles - hidden until the node is hovered or selected */
   .dark .react-flow__handle {
-    fill: var(--accent-primary);
-    stroke: var(--bg-base);
-    stroke-width: 2px;
+    background: var(--text-primary);
+    border: 1px solid var(--bg-base);
+    border-radius: 9999px;
+    opacity: 0;
+    transition: opacity 0.15s ease, background 0.15s ease;
+  }
+
+  .dark .react-flow__node:hover .react-flow__handle,
+  .dark .react-flow__node.selected .react-flow__handle,
+  .dark .react-flow__node:focus-within .react-flow__handle {
     opacity: 1;
-    transition: opacity 0.15s ease;
   }
 
   /* Target handles */

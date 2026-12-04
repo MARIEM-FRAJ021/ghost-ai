@@ -9,6 +9,7 @@ import { EditorNavbar } from "@/components/editor/editor-navbar";
 import { ProjectDialogs } from "@/components/editor/project-dialogs";
 import { ProjectSidebar } from "@/components/editor/project-sidebar";
 import { ProjectDialogsProvider } from "@/components/editor/use-project-dialogs";
+import { StarterTemplatesProvider } from "@/components/editor/starter-templates-modal";
 import type { Project } from "@/lib/projects";
 import { decodeRoomId } from "@/lib/room-id";
 
@@ -59,7 +60,8 @@ export function EditorShell({
   }
 
   return (
-    <ProjectDialogsProvider>
+    <StarterTemplatesProvider roomId={activeRoomId}>
+      <ProjectDialogsProvider>
       <div className="flex h-screen flex-col overflow-hidden bg-base">
         <EditorNavbar
           isSidebarOpen={isSidebarOpen}
@@ -109,6 +111,7 @@ export function EditorShell({
 
         <ProjectDialogs />
       </div>
-    </ProjectDialogsProvider>
+      </ProjectDialogsProvider>
+    </StarterTemplatesProvider>
   );
 }
