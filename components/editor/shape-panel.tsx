@@ -11,8 +11,7 @@ export function generateNodeId(shape: NodeShape): string {
 }
 
 export function getDefaultColor(): { color: string; textColor: string } {
-  const randomIndex = Math.floor(Math.random() * NODE_COLORS.length);
-  const nodeColor = NODE_COLORS[randomIndex];
+  const nodeColor = NODE_COLORS[0];
   return { color: nodeColor.fill, textColor: nodeColor.text };
 }
 

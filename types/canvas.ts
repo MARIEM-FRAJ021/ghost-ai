@@ -44,7 +44,7 @@ export interface ShapeDragPayload {
 
 export interface CanvasEdgeData {
   label?: string;
-  [key: string]: unknown;
+  [key: string]: string | number | boolean | null | undefined;
 }
 
 export type CanvasNode = Node<CanvasNodeData, "canvasNode">;

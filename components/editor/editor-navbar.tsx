@@ -1,11 +1,12 @@
 "use client";
 
 import { UserButton } from "@clerk/nextjs";
-import { PanelLeftClose, PanelLeftOpen, Sparkles } from "lucide-react";
+import { LayoutTemplate, PanelLeftClose, PanelLeftOpen, Sparkles } from "lucide-react";
 
 import { ShareProjectButton } from "@/components/editor/share-dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useStarterTemplates } from "@/components/editor/starter-templates-modal";
 
 export const EDITOR_NAVBAR_HEIGHT_CLASS = "h-14";
 
@@ -27,6 +28,7 @@ export function EditorNavbar({
   onToggleAiSidebar,
 }: EditorNavbarProps) {
   const ToggleIcon = isSidebarOpen ? PanelLeftClose : PanelLeftOpen;
+  const { openModal } = useStarterTemplates();
 
   return (
     <header
@@ -61,6 +63,17 @@ export function EditorNavbar({
         {projectName ? (
           <>
             {projectId ? <ShareProjectButton key={projectId} projectId={projectId} /> : null}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-label="Open starter templates"
+              onClick={openModal}
+              className="h-8 gap-1.5 rounded-xl border border-surface-border bg-elevated px-3 text-xs font-medium text-copy-secondary hover:bg-subtle hover:text-copy-primary"
+            >
+              <LayoutTemplate className="h-4 w-4" />
+              <span className="hidden sm:inline">Templates</span>
+            </Button>
 
             {onToggleAiSidebar && (
               <Button
