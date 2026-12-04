@@ -49,6 +49,8 @@ function templateEdge(
     type: "canvasEdge",
     source,
     target,
+    sourceHandle: "right-source",
+    targetHandle: "left-target",
     data: {},
   };
 }

@@ -8,22 +8,33 @@ import { CANVAS_TEMPLATE, type CanvasTemplate } from "@/components/editor/starte
 import { Button } from "@/components/ui/button";
 import type { CanvasNode } from "@/types/canvas";
 
+export interface PendingCanvasTemplate {
+  template: CanvasTemplate;
+  roomId?: string;
+}
+
 interface StarterTemplatesContextValue {
   isOpen: boolean;
   openModal: () => void;
-  pendingTemplate: CanvasTemplate | null;
+  pendingTemplate: PendingCanvasTemplate | null;
   clearPendingTemplate: () => void;
   importTemplate: (template: CanvasTemplate) => void;
 }
 
 const StarterTemplatesContext = createContext<StarterTemplatesContextValue | null>(null);
 
-export function StarterTemplatesProvider({ children }: { children: ReactNode }) {
+export function StarterTemplatesProvider({
+  children,
+  roomId,
+}: {
+  children: ReactNode;
+  roomId?: string;
+}) {
   const [isOpen, setIsOpen] = useState(false);
-  const [pendingTemplate, setPendingTemplate] = useState<CanvasTemplate | null>(null);
+  const [pendingTemplate, setPendingTemplate] = useState<PendingCanvasTemplate | null>(null);
 
   function importTemplate(template: CanvasTemplate) {
-    setPendingTemplate(template);
+    setPendingTemplate({ template, roomId });
     setIsOpen(false);
   }
 

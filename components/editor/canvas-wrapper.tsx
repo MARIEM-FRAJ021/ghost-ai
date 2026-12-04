@@ -19,13 +19,14 @@ import {
   useCanUndo,
   useCanRedo,
 } from "@liveblocks/react/suspense";
-import { useLiveblocksFlow, Cursors } from "@liveblocks/react-flow";
+import { useLiveblocksFlow, Cursors, type LiveblocksEdge } from "@liveblocks/react-flow";
 import { LiveObject, LiveMap } from "@liveblocks/client";
 import { AccessDenied } from "@/components/editor/access-denied";
 import {
   type CanvasEdgeRecord,
   hasLiveblocksEdgeLocalState,
   toLiveblocksInternalEdge,
+  updateLiveblocksEdgeLabel,
 } from "@/lib/liveblocks-edges";
 
 // Inline the shared functions from @liveblocks/react-flow since they're not exported
@@ -98,8 +99,12 @@ import { CanvasNode, CanvasEdge, CanvasNodeData, ShapeDragPayload, NODE_COLORS }
 import { getDefaultColor, generateNodeId } from "@/components/editor/shape-panel";
 import { ShapePanel } from "@/components/editor/shape-panel";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
-import { useStarterTemplates } from "@/components/editor/starter-templates-modal";
+import {
+  useStarterTemplates,
+  type PendingCanvasTemplate,
+} from "@/components/editor/starter-templates-modal";
 import type { CanvasTemplate } from "@/components/editor/starter-template";
+import { decodeRoomId } from "@/lib/room-id";
 
 interface CanvasWrapperProps {
   roomId: string;
@@ -222,7 +227,7 @@ function MigrationWrapper({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-function CanvasContent() {
+function CanvasContent({ roomId }: { roomId: string }) {
   const [hasUnsyncedChanges, setHasUnsyncedChanges] = useState(false);
   const [syncRetryCount, setSyncRetryCount] = useState(0);
   const maxRetries = 3;
@@ -296,6 +301,7 @@ function CanvasContent() {
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
+        roomId={roomId}
         addNodeToStorage={addNodeToStorage}
         replaceTemplateInStorage={replaceTemplateInStorage}
         pendingTemplate={pendingTemplate}
@@ -335,8 +341,14 @@ function CanvasNodeView({ id, data, selected }: NodeProps<CanvasNode>) {
         patch.width !== undefined ||
         patch.height !== undefined
       ) {
-        const nodeData = liveNode.get("data") as Partial<CanvasNodeData> | undefined;
+        const storedNodeData = liveNode.get("data");
+        const nodeData = storedNodeData instanceof LiveObject
+          ? storedNodeData.toJSON() as Partial<CanvasNodeData>
+          : storedNodeData && typeof storedNodeData === "object" && !Array.isArray(storedNodeData)
+            ? storedNodeData as Partial<CanvasNodeData>
+            : {};
         liveNode.set("data", {
+          ...nodeData,
           label: nodeData?.label ?? data.label,
           color: nodeData?.color ?? data.color,
           textColor: nodeData?.textColor ?? data.textColor,
@@ -486,13 +498,16 @@ function CanvasNodeView({ id, data, selected }: NodeProps<CanvasNode>) {
         (handlePosition) => (
           <React.Fragment key={handlePosition}>
             <Handle
-              type="source"
+              id={`${handlePosition}-target`}
+              type="target"
               position={handlePosition}
               className="canvas-node-handle nodrag nopan"
+              isConnectableStart={false}
               style={{ width: 10, height: 10 }}
             />
             <Handle
-              type="target"
+              id={`${handlePosition}-source`}
+              type="source"
               position={handlePosition}
               className="canvas-node-handle nodrag nopan"
               style={{ width: 10, height: 10 }}
@@ -666,12 +681,7 @@ function CanvasEdgeView({
       const edge = edgesMap?.get(edgeId);
       if (!edge) return;
 
-      const edgeData = edge.get("data");
-      if (edgeData) {
-        edgeData.set("label", label);
-      } else {
-        edge.set("data", new LiveObject({ label }));
-      }
+      updateLiveblocksEdgeLabel(edge as LiveblocksEdge<CanvasEdge>, label);
     },
     []
   );
@@ -787,6 +797,7 @@ function ReactFlowInner({
   onNodesChange,
   onEdgesChange,
   onConnect,
+  roomId,
   addNodeToStorage,
   replaceTemplateInStorage,
   pendingTemplate,
@@ -797,9 +808,10 @@ function ReactFlowInner({
   onNodesChange: (changes: NodeChange<CanvasNode>[]) => void;
   onEdgesChange: (changes: EdgeChange<CanvasEdge>[]) => void;
   onConnect: OnConnect;
+  roomId: string;
   addNodeToStorage: (newNode: CanvasNode) => void;
   replaceTemplateInStorage: (template: CanvasTemplate) => void;
-  pendingTemplate: CanvasTemplate | null;
+  pendingTemplate: PendingCanvasTemplate | null;
   clearPendingTemplate: () => void;
 }) {
   const reactFlowInstance = useReactFlow<CanvasNode, CanvasEdge>();
@@ -817,7 +829,12 @@ function ReactFlowInner({
   useEffect(() => {
     if (!pendingTemplate) return;
 
-    replaceTemplateInStorage(pendingTemplate);
+    if (pendingTemplate.roomId !== roomId) {
+      clearPendingTemplate();
+      return;
+    }
+
+    replaceTemplateInStorage(pendingTemplate.template);
     clearPendingTemplate();
 
     const timer = window.setTimeout(() => {
@@ -827,6 +844,7 @@ function ReactFlowInner({
     return () => window.clearTimeout(timer);
   }, [
     pendingTemplate,
+    roomId,
     clearPendingTemplate,
     replaceTemplateInStorage,
     reactFlowInstance,
@@ -1163,7 +1181,7 @@ export function CanvasWrapper({ roomId, children }: CanvasWrapperProps) {
           <AccessRevocationListener onAccessRevoked={() => setAccessRevoked(true)} />
           <ConnectionStatusBanner />
           <MigrationWrapper>
-            <CanvasContent />
+            <CanvasContent roomId={decodeRoomId(roomId)} />
           </MigrationWrapper>
           <ShapePanel />
         </ClientSideSuspense>

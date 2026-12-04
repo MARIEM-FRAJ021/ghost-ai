@@ -24,8 +24,11 @@ vm.runInThisContext(`(function(require, module, exports) { ${source}\n})`, {
   throw new Error(`Unexpected dependency: ${name}`);
 }, loadedModule, loadedModule.exports);
 
-const { hasLiveblocksEdgeLocalState, toLiveblocksInternalEdge } =
-  loadedModule.exports;
+const {
+  hasLiveblocksEdgeLocalState,
+  toLiveblocksInternalEdge,
+  updateLiveblocksEdgeLabel,
+} = loadedModule.exports;
 
 test("converts plain canvas edges to Liveblocks edges with local selection state", () => {
   const edge = {
@@ -42,4 +45,48 @@ test("converts plain canvas edges to Liveblocks edges with local selection state
 
   assert.equal(hasLiveblocksEdgeLocalState(liveEdge), true);
   assert.doesNotThrow(() => liveEdge.setLocal("selected", true));
+});
+
+test("updates labels on LiveObject edge data", () => {
+  const edge = toLiveblocksInternalEdge({
+    id: "edge-2",
+    source: "node-1",
+    target: "node-2",
+    data: { label: "Before", detail: "Keep me" },
+  });
+  const data = edge.get("data");
+
+  assert.ok(data instanceof LiveObject);
+  updateLiveblocksEdgeLabel(edge, "After");
+
+  assert.deepEqual(data.toJSON(), { label: "After", detail: "Keep me" });
+});
+
+test("preserves plain JSON edge data when saving a label", () => {
+  const edge = new LiveObject({
+    id: "edge-3",
+    source: "node-1",
+    target: "node-2",
+    data: { label: "Before", detail: "Keep me" },
+  });
+
+  updateLiveblocksEdgeLabel(edge, "After");
+
+  const data = edge.get("data");
+  assert.ok(data instanceof LiveObject);
+  assert.deepEqual(data.toJSON(), { label: "After", detail: "Keep me" });
+});
+
+test("initializes missing edge data as a LiveObject when saving a label", () => {
+  const edge = toLiveblocksInternalEdge({
+    id: "edge-4",
+    source: "node-1",
+    target: "node-2",
+  });
+
+  updateLiveblocksEdgeLabel(edge, "New label");
+
+  const data = edge.get("data");
+  assert.ok(data instanceof LiveObject);
+  assert.deepEqual(data.toJSON(), { label: "New label" });
 });

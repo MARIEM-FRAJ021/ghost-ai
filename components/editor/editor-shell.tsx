@@ -60,7 +60,7 @@ export function EditorShell({
   }
 
   return (
-    <StarterTemplatesProvider>
+    <StarterTemplatesProvider roomId={activeRoomId}>
       <ProjectDialogsProvider>
       <div className="flex h-screen flex-col overflow-hidden bg-base">
         <EditorNavbar
