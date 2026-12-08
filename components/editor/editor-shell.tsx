@@ -10,6 +10,7 @@ import { ProjectDialogs } from "@/components/editor/project-dialogs";
 import { ProjectSidebar } from "@/components/editor/project-sidebar";
 import { ProjectDialogsProvider } from "@/components/editor/use-project-dialogs";
 import { StarterTemplatesProvider } from "@/components/editor/starter-templates-modal";
+import { CanvasSaveProvider, useCanvasSaveStatus } from "@/components/editor/canvas-save-context";
 import type { Project } from "@/lib/projects";
 import { decodeRoomId } from "@/lib/room-id";
 
@@ -25,8 +26,31 @@ export function EditorShell({
   sharedProjects,
 }: EditorShellProps) {
   const params = useParams<{ roomId?: string }>();
+
+  return (
+    <CanvasSaveProvider key={params.roomId ?? "editor-home"}>
+      <EditorShellContent
+        ownedProjects={ownedProjects}
+        sharedProjects={sharedProjects}
+      >
+        {children}
+      </EditorShellContent>
+    </CanvasSaveProvider>
+  );
+}
+
+function EditorShellContent({
+  children,
+  ownedProjects,
+  sharedProjects,
+}: EditorShellProps) {
+  const params = useParams<{ roomId?: string }>();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isAiSidebarOpen, setIsAiSidebarOpen] = useState(false);
+  const {
+    status: canvasSaveStatus,
+    saveNow: saveCanvas,
+  } = useCanvasSaveStatus();
 
   function toggleProjectSidebar() {
     setIsSidebarOpen((open) => !open);
@@ -54,7 +78,6 @@ export function EditorShell({
       )
     : undefined;
 
-  // Reset AI sidebar state when not on a project page
   if (!activeProject && isAiSidebarOpen) {
     setIsAiSidebarOpen(false);
   }
@@ -64,10 +87,13 @@ export function EditorShell({
       <ProjectDialogsProvider>
       <div className="flex h-screen flex-col overflow-hidden bg-base">
         <EditorNavbar
+          context={activeProject ? "workspace" : "editor-home"}
           isSidebarOpen={isSidebarOpen}
           onToggleSidebar={toggleProjectSidebar}
           projectName={activeProject?.name}
           projectId={activeProject?.id}
+          canvasSaveStatus={canvasSaveStatus}
+          onSaveCanvas={saveCanvas ?? undefined}
           isAiSidebarOpen={activeProject ? isAiSidebarOpen : undefined}
           onToggleAiSidebar={activeProject ? toggleAiSidebar : undefined}
         />

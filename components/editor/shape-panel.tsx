@@ -96,17 +96,38 @@ const SHAPES: ShapeItem[] = [
 ];
 
 export function ShapePanel() {
+  const createDragPreview = useCallback(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    return canvas;
+  }, []);
+
   const handleDragStart = useCallback(
     (e: React.DragEvent, shapeItem: ShapeItem) => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const nativeOffsetX =
+        typeof e.nativeEvent.offsetX === "number" && e.nativeEvent.offsetX > 0
+          ? e.nativeEvent.offsetX
+          : e.clientX - rect.left;
+      const nativeOffsetY =
+        typeof e.nativeEvent.offsetY === "number" && e.nativeEvent.offsetY > 0
+          ? e.nativeEvent.offsetY
+          : e.clientY - rect.top;
       const payload: ShapeDragPayload = {
         shape: shapeItem.shape,
         width: shapeItem.width,
         height: shapeItem.height,
+        offsetX: nativeOffsetX,
+        offsetY: nativeOffsetY,
+        dragWidth: rect.width,
+        dragHeight: rect.height,
       };
       e.dataTransfer.setData("application/ghost-shape", JSON.stringify(payload));
       e.dataTransfer.effectAllowed = "copy";
+      e.dataTransfer.setDragImage(createDragPreview(), 0, 0);
     },
-    []
+    [createDragPreview]
   );
 
   return (
