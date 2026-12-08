@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useCallback, useState, useRef } from "react";
+import React, { useEffect, useCallback, useMemo, useState, useRef } from "react";
 import {
   LiveblocksProvider,
   RoomProvider,
@@ -14,12 +14,14 @@ import {
   useClient,
   useEventListener,
   useSelf,
+  useMyPresence,
+  useOthers,
   useUndo,
   useRedo,
   useCanUndo,
   useCanRedo,
 } from "@liveblocks/react/suspense";
-import { useLiveblocksFlow, Cursors, type LiveblocksEdge } from "@liveblocks/react-flow";
+import { useLiveblocksFlow, type LiveblocksEdge } from "@liveblocks/react-flow";
 import { LiveObject, LiveMap } from "@liveblocks/client";
 import { AccessDenied } from "@/components/editor/access-denied";
 import {
@@ -28,6 +30,10 @@ import {
   toLiveblocksInternalEdge,
   updateLiveblocksEdgeLabel,
 } from "@/lib/liveblocks-edges";
+import {
+  areCanvasElementsHydrated,
+  type CanvasHydrationTarget,
+} from "@/lib/canvas-hydration";
 
 // Inline the shared functions from @liveblocks/react-flow since they're not exported
 const NODE_BASE_CONFIG = {
@@ -88,6 +94,9 @@ import {
   MarkerType,
   getSmoothStepPath,
   EdgeLabelRenderer,
+  useStore,
+  useNodes,
+  useEdges,
 } from "@xyflow/react";
 import { ZoomIn, ZoomOut, Maximize, Undo2, Redo2 } from "lucide-react";
 import type { OnConnect } from "@xyflow/system";
@@ -105,20 +114,14 @@ import {
 } from "@/components/editor/starter-templates-modal";
 import type { CanvasTemplate } from "@/components/editor/starter-template";
 import { decodeRoomId } from "@/lib/room-id";
+import { useUser, UserButton } from "@clerk/nextjs";
+import { useCanvasAutosave } from "@/hooks/use-canvas-autosave";
+import { useCanvasSaveStatus } from "@/components/editor/canvas-save-context";
+import { Button } from "@/components/ui/button";
 
 interface CanvasWrapperProps {
   roomId: string;
   children?: React.ReactNode;
-}
-
-function FitViewOnMount({ nodes, edges }: { nodes: CanvasNode[]; edges: CanvasEdge[] }) {
-  const { fitView } = useReactFlow();
-
-  useEffect(() => {
-    fitView({ duration: 0 });
-  }, [nodes, edges, fitView]);
-
-  return null;
 }
 
 // Migration component - runs before useLiveblocksFlow to migrate old storage format
@@ -230,9 +233,19 @@ function MigrationWrapper({ children }: { children: React.ReactNode }) {
 function CanvasContent({ roomId }: { roomId: string }) {
   const [hasUnsyncedChanges, setHasUnsyncedChanges] = useState(false);
   const [syncRetryCount, setSyncRetryCount] = useState(0);
+  const [loadResolved, setLoadResolved] = useState(false);
+  const [hydrationPending, setHydrationPending] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const loadAttemptedRef = useRef(false);
+  const hydrationTargetRef = useRef<CanvasHydrationTarget | null>(null);
   const maxRetries = 3;
   const syncStatus = useSyncStatus();
   const { pendingTemplate, clearPendingTemplate } = useStarterTemplates();
+  const {
+    setStatus: setCanvasSaveStatus,
+    setSaveNow: registerCanvasSave,
+  } = useCanvasSaveStatus();
 
   const {
     nodes: liveblocksNodes,
@@ -245,7 +258,114 @@ function CanvasContent({ roomId }: { roomId: string }) {
   });
 
   // Build node config cache for proper LiveObject creation
-  const getNodeSyncConfig = buildNodeConfigCache({});
+  const getNodeSyncConfig = useMemo(() => buildNodeConfigCache({}), []);
+
+  const loadSavedCanvas = useMutation(
+    ({ storage }, saved: { nodes: CanvasNode[]; edges: CanvasEdge[] }) => {
+      const flow = storage.get("flow");
+      if (!flow) return null;
+
+      const nodesMap = flow.get("nodes");
+      const edgesMap = flow.get("edges");
+      if (!nodesMap || !edgesMap) return null;
+
+      if (nodesMap.size === 0 && edgesMap.size === 0) {
+        for (const node of saved.nodes) {
+          if (!node || typeof node !== "object") continue;
+          const nodeConfig = getNodeSyncConfig(node.type);
+          nodesMap.set(node.id, toLiveblocksInternalNode(node, nodeConfig));
+        }
+        for (const edge of saved.edges) {
+          if (!edge || typeof edge !== "object") continue;
+          edgesMap.set(edge.id, toLiveblocksInternalEdge(edge));
+        }
+      }
+
+      return {
+        nodeIds: Array.from(nodesMap.keys()),
+        edgeIds: Array.from(edgesMap.keys()),
+      };
+    },
+    [getNodeSyncConfig],
+  );
+
+  useEffect(() => {
+    if (loadAttemptedRef.current) return;
+    if (liveblocksNodes?.length || liveblocksEdges?.length) {
+      loadAttemptedRef.current = true;
+      setLoadResolved(true);
+      return;
+    }
+
+    loadAttemptedRef.current = true;
+    void (async () => {
+      try {
+        const response = await fetch(
+          `/api/projects/${encodeURIComponent(roomId)}/canvas`,
+        );
+        if (!response.ok) {
+          throw new Error(`Canvas load failed (${response.status})`);
+        }
+        const saved = await response.json() as {
+          nodes?: CanvasNode[];
+          edges?: CanvasEdge[];
+        };
+        if (!Array.isArray(saved.nodes) || !Array.isArray(saved.edges)) {
+          throw new Error("Canvas response did not contain nodes and edges");
+        }
+
+        const target = loadSavedCanvas({
+          nodes: saved.nodes,
+          edges: saved.edges,
+        });
+        if (!target) {
+          throw new Error("Canvas storage is unavailable for hydration");
+        }
+
+        hydrationTargetRef.current = target;
+        setHydrationPending(true);
+      } catch (error) {
+        console.error("Failed to load the saved canvas.", error);
+        hydrationTargetRef.current = null;
+        setHydrationPending(false);
+        setLoadError(true);
+      }
+    })();
+  }, [roomId, liveblocksNodes?.length, liveblocksEdges?.length, loadSavedCanvas, loadAttempt]);
+
+  useEffect(() => {
+    if (!hydrationPending) return;
+
+    const target = hydrationTargetRef.current;
+    if (!target) return;
+
+    if (
+      !areCanvasElementsHydrated(
+        target,
+        liveblocksNodes ?? [],
+        liveblocksEdges ?? [],
+      )
+    ) {
+      return;
+    }
+
+    hydrationTargetRef.current = null;
+    setHydrationPending(false);
+    setLoadResolved(true);
+  }, [hydrationPending, liveblocksNodes, liveblocksEdges]);
+
+  const { saveNow } = useCanvasAutosave({
+    projectId: roomId,
+    nodes: liveblocksNodes ?? [],
+    edges: liveblocksEdges ?? [],
+    enabled: loadResolved,
+    onStatusChange: setCanvasSaveStatus,
+  });
+
+  useEffect(() => {
+    registerCanvasSave(loadResolved ? saveNow : null);
+    return () => registerCanvasSave(null);
+  }, [loadResolved, saveNow, registerCanvasSave]);
 
   // Create mutation to add nodes to Liveblocks storage
   const addNodeToStorage = useMutation(
@@ -293,6 +413,49 @@ function CanvasContent({ roomId }: { roomId: string }) {
     [getNodeSyncConfig]
   );
 
+  const removeNodesAndEdges = useMutation(
+    ({ storage }, nodeIds: string[], edgeIds: string[]) => {
+      const flow = storage.get("flow");
+      if (!flow) return;
+
+      const nodesMap = flow.get("nodes");
+      const edgesMap = flow.get("edges");
+
+      for (const nodeId of nodeIds) {
+        nodesMap?.delete(nodeId);
+      }
+      for (const edgeId of edgeIds) {
+        edgesMap?.delete(edgeId);
+      }
+
+      if (nodeIds.length > 0 || edgeIds.length > 0) {
+        setHasUnsyncedChanges(true);
+      }
+    },
+    []
+  );
+
+  if (loadError) {
+    return (
+      <div className="flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center">
+        <p role="alert" className="max-w-sm text-sm text-state-error">
+          We couldn&apos;t load this canvas. Autosave is paused to protect your work.
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            loadAttemptedRef.current = false;
+            setLoadError(false);
+            setLoadAttempt((attempt) => attempt + 1);
+          }}
+        >
+          Retry canvas load
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <ReactFlowProvider>
       <ReactFlowInner
@@ -303,6 +466,7 @@ function CanvasContent({ roomId }: { roomId: string }) {
         onConnect={onConnect}
         roomId={roomId}
         addNodeToStorage={addNodeToStorage}
+        removeNodesAndEdges={removeNodesAndEdges}
         replaceTemplateInStorage={replaceTemplateInStorage}
         pendingTemplate={pendingTemplate}
         clearPendingTemplate={clearPendingTemplate}
@@ -623,7 +787,7 @@ function CanvasNodeView({ id, data, selected }: NodeProps<CanvasNode>) {
             }}
             onPointerDown={(event) => event.stopPropagation()}
             onMouseDown={(event) => event.stopPropagation()}
-            className="nodrag nopan m-0 h-10 w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-center text-[14px] font-medium leading-10 outline-none placeholder:text-copy-muted"
+            className="nodrag nopan m-0 h-10 w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-center text-[15px] font-semibold leading-10 outline-none placeholder:text-copy-muted"
             style={{
               color: textColor,
               caretColor: "var(--accent-primary)",
@@ -633,8 +797,8 @@ function CanvasNodeView({ id, data, selected }: NodeProps<CanvasNode>) {
           />
         </div>
       ) : (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-3 text-center">
-          {data.label || <span className="text-copy-muted opacity-70">Label</span>}
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-3 text-center text-[15px] font-semibold leading-snug break-words">
+          {data.label || <span className="font-medium text-copy-secondary/80">Label</span>}
         </div>
       )}
     </div>
@@ -712,7 +876,7 @@ function CanvasEdgeView({
 
   const isActive = selected || isHovered;
   const label = data?.label?.trim() ?? "";
-  const labelWidth = Math.min(180, Math.max(48, (draftLabel.length || 5) * 8 + 18));
+  const labelWidth = Math.min(180, Math.max(56, (draftLabel.length || 5) * 8.5 + 24));
 
   return (
     <>
@@ -737,7 +901,7 @@ function CanvasEdgeView({
         }}
       />
       <EdgeLabelRenderer>
-        {(isActive || isEditing) && (
+        {(label || isActive || isEditing) && (
           <div
             className="nodrag nopan absolute"
             style={{
@@ -755,7 +919,7 @@ function CanvasEdgeView({
                 value={draftLabel}
                 placeholder="Label"
                 aria-label="Edge label"
-                className="nodrag nopan h-7 rounded-full border border-surface-border-subtle bg-elevated px-2 text-center text-xs text-copy-primary outline-none ring-brand focus:ring-1"
+                className="nodrag nopan h-8 rounded-full border border-surface-border-subtle bg-elevated px-3 text-center text-[15px] font-semibold text-copy-primary outline-none ring-brand focus:ring-1"
                 style={{ width: labelWidth }}
                 onChange={(event) => setDraftLabel(event.target.value)}
                 onBlur={saveLabel}
@@ -770,7 +934,7 @@ function CanvasEdgeView({
             ) : label ? (
               <button
                 type="button"
-                className="nodrag nopan max-w-[180px] truncate rounded-full border border-surface-border-subtle bg-elevated px-2.5 py-1 text-xs text-copy-secondary shadow-sm"
+                className="nodrag nopan max-w-[180px] truncate rounded-full border border-surface-border-subtle bg-elevated/95 px-3 py-1 text-[15px] font-semibold text-copy-primary shadow-md"
                 onDoubleClick={openEditor}
               >
                 {label}
@@ -791,6 +955,126 @@ const CANVAS_EDGE_TYPES = {
   canvasEdge: CanvasEdgeView,
 };
 
+function initialsForName(name: string): string {
+  const initials = name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0))
+    .join("")
+    .toUpperCase();
+
+  return initials || "?";
+}
+
+function PresenceAvatars({ currentUserId }: { currentUserId: string | undefined }) {
+  const others = useOthers();
+  const collaborators = Array.from(
+    new Map(
+      others
+        .filter((other) => other.id !== currentUserId)
+        .map((other) => [other.id, other]),
+    ).values(),
+  );
+  const visibleCollaborators = collaborators.slice(0, 5);
+  const overflowCount = collaborators.length - visibleCollaborators.length;
+
+  return (
+    <Panel position="top-right" className="!m-4">
+      <div className="flex h-10 items-center rounded-2xl border border-surface-border/50 bg-elevated/90 px-1.5 shadow-xl backdrop-blur-md">
+        {visibleCollaborators.length > 0 ? (
+          <div className="flex items-center -space-x-2 px-1" aria-label={`${collaborators.length} collaborators present`}>
+            {visibleCollaborators.map((collaborator) => {
+              const name = collaborator.info?.name || "Collaborator";
+              const avatar = collaborator.info?.avatar;
+
+              return (
+                <div
+                  key={collaborator.id}
+                  title={name}
+                  className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border-2 border-elevated bg-subtle text-[10px] font-semibold text-copy-primary ring-1 ring-surface-border"
+                >
+                  {avatar ? (
+                    // Profile image URLs are supplied by the authenticated Liveblocks user metadata.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={avatar} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <span aria-label={name}>{initialsForName(name)}</span>
+                  )}
+                </div>
+              );
+            })}
+            {overflowCount > 0 ? (
+              <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-elevated bg-subtle text-[10px] font-semibold text-copy-secondary ring-1 ring-surface-border">
+                +{overflowCount}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {collaborators.length > 0 ? (
+          <div className="mx-1.5 h-6 w-px bg-surface-border" aria-hidden="true" />
+        ) : null}
+
+        <div className="h-8 w-8 overflow-hidden rounded-full ring-1 ring-surface-border">
+          <UserButton
+            appearance={{
+              elements: {
+                avatarBox: "h-8 w-8",
+                userButtonTrigger: "h-8 w-8",
+              },
+            }}
+          />
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+function LiveCollaboratorCursors({ currentUserId }: { currentUserId: string | undefined }) {
+  const others = useOthers();
+  const [transformX, transformY, zoom] = useStore((state) => [
+    state.transform[0],
+    state.transform[1],
+    state.transform[2],
+  ]);
+
+  return (
+    <>
+      {others
+        .filter((other) => other.id !== currentUserId)
+        .map((other) =>
+          other.presence.cursor ? (
+            <div
+              key={other.id}
+              className="pointer-events-none absolute left-0 top-0 z-[1000]"
+              style={{
+                transform: `translate(${other.presence.cursor.x * zoom + transformX}px, ${other.presence.cursor.y * zoom + transformY}px)`,
+              }}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                className="h-5 w-5 drop-shadow-md"
+                fill={other.info?.color || "var(--accent-primary)"}
+                stroke="var(--bg-base)"
+                strokeWidth="1"
+              >
+                <path d="M5 3l14 9-6 2-3 6z" />
+              </svg>
+              <span
+                className="absolute left-4 top-4 whitespace-nowrap rounded-lg px-2 py-1 text-[11px] font-medium text-copy-primary shadow-md"
+                style={{ backgroundColor: other.info?.color || "var(--accent-primary)" }}
+              >
+                {other.info?.name || "Collaborator"}
+              </span>
+            </div>
+          ) : null,
+        )}
+    </>
+  );
+}
+
 function ReactFlowInner({
   nodes,
   edges,
@@ -799,6 +1083,7 @@ function ReactFlowInner({
   onConnect,
   roomId,
   addNodeToStorage,
+  removeNodesAndEdges,
   replaceTemplateInStorage,
   pendingTemplate,
   clearPendingTemplate,
@@ -810,21 +1095,53 @@ function ReactFlowInner({
   onConnect: OnConnect;
   roomId: string;
   addNodeToStorage: (newNode: CanvasNode) => void;
+  removeNodesAndEdges: (nodeIds: string[], edgeIds: string[]) => void;
   replaceTemplateInStorage: (template: CanvasTemplate) => void;
   pendingTemplate: PendingCanvasTemplate | null;
   clearPendingTemplate: () => void;
 }) {
   const reactFlowInstance = useReactFlow<CanvasNode, CanvasEdge>();
+  const { user } = useUser();
+  const [, updateMyPresence] = useMyPresence();
   const undo = useUndo();
   const redo = useRedo();
   const canUndo = useCanUndo();
   const canRedo = useCanRedo();
+  const selectedNodes = useNodes<CanvasNode>().filter((node) => node.selected);
+  const selectedEdges = useEdges<CanvasEdge>().filter((edge) => edge.selected);
 
   useKeyboardShortcuts({
     reactFlowInstance,
     undo,
     redo,
   });
+
+  useEffect(() => {
+    const handleCanvasKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Delete" && event.key !== "Backspace") return;
+
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable ||
+          target instanceof HTMLInputElement ||
+          target instanceof HTMLTextAreaElement ||
+          target.closest("input, textarea, [contenteditable='true'], [contenteditable='']"))
+      ) {
+        return;
+      }
+
+      const nodeIds = selectedNodes.map((node) => node.id);
+      const edgeIds = selectedEdges.map((edge) => edge.id);
+      if (nodeIds.length === 0 && edgeIds.length === 0) return;
+
+      event.preventDefault();
+      removeNodesAndEdges(nodeIds, edgeIds);
+    };
+
+    window.addEventListener("keydown", handleCanvasKeyDown);
+    return () => window.removeEventListener("keydown", handleCanvasKeyDown);
+  }, [selectedNodes, selectedEdges, removeNodesAndEdges]);
 
   useEffect(() => {
     if (!pendingTemplate) return;
@@ -855,6 +1172,21 @@ function ReactFlowInner({
     event.dataTransfer.dropEffect = "copy";
   }, []);
 
+  const handleMouseMove = useCallback(
+    (event: React.MouseEvent) => {
+      const position = reactFlowInstance.screenToFlowPosition({
+        x: event.clientX,
+        y: event.clientY,
+      });
+      updateMyPresence({ cursor: position });
+    },
+    [reactFlowInstance, updateMyPresence],
+  );
+
+  const handleMouseLeave = useCallback(() => {
+    updateMyPresence({ cursor: null });
+  }, [updateMyPresence]);
+
   const handleDrop = useCallback(
     (event: React.DragEvent) => {
       event.preventDefault();
@@ -868,11 +1200,23 @@ function ReactFlowInner({
         const payload: ShapeDragPayload = JSON.parse(payloadStr);
 
         const { color, textColor } = getDefaultColor();
-
-        const position = reactFlowInstance.screenToFlowPosition({
-          x: event.clientX,
-          y: event.clientY,
+        const canvasRect = event.currentTarget.getBoundingClientRect();
+        const cursorScreenX = Math.max(
+          canvasRect.left,
+          Math.min(event.clientX, canvasRect.right),
+        );
+        const cursorScreenY = Math.max(
+          canvasRect.top,
+          Math.min(event.clientY, canvasRect.bottom),
+        );
+        const cursorInCanvas = reactFlowInstance.screenToFlowPosition({
+          x: cursorScreenX,
+          y: cursorScreenY,
         });
+        const position = {
+          x: cursorInCanvas.x - payload.width / 2,
+          y: cursorInCanvas.y - payload.height / 2,
+        };
 
         const newNode: CanvasNode = {
           id: generateNodeId(payload.shape),
@@ -905,9 +1249,12 @@ function ReactFlowInner({
       onNodesChange={onNodesChange}
       onEdgesChange={onEdgesChange}
       onConnect={onConnect}
+      deleteKeyCode={[]}
       onPaneClick={() => onNodesChange(nodes.map((n) => ({ type: 'select' as const, id: n.id, selected: false })))}
       onDragOver={handleDragOver}
       onDrop={handleDrop}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
       nodeTypes={CANVAS_NODE_TYPES}
       edgeTypes={CANVAS_EDGE_TYPES}
       defaultEdgeOptions={{
@@ -916,6 +1263,8 @@ function ReactFlowInner({
       }}
       connectionMode={ConnectionMode.Loose}
     >
+      <PresenceAvatars currentUserId={user?.id} />
+      <LiveCollaboratorCursors currentUserId={user?.id} />
       <Background
           variant={BackgroundVariant.Dots}
           gap={20}
@@ -979,8 +1328,6 @@ function ReactFlowInner({
           </button>
         </div>
       </Panel>
-      <Cursors />
-      <FitViewOnMount nodes={nodes} edges={edges} />
     </ReactFlow>
   );
 }
@@ -1162,8 +1509,9 @@ export function CanvasWrapper({ roomId, children }: CanvasWrapperProps) {
       preventUnsavedChanges={preventUnsavedChanges}
     >
       <RoomProvider
+        key={roomId}
         id={roomId}
-        initialPresence={{ cursor: null as { x: number; y: number } | null, isThinking: false }}
+        initialPresence={{ cursor: null as { x: number; y: number } | null, thinking: false }}
         initialStorage={{
           flow: new LiveObject({
             nodes: new LiveMap<string, any>(),

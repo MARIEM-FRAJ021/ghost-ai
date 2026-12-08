@@ -40,6 +40,10 @@ export interface ShapeDragPayload {
   shape: NodeShape;
   width: number;
   height: number;
+  offsetX?: number;
+  offsetY?: number;
+  dragWidth?: number;
+  dragHeight?: number;
 }
 
 export interface CanvasEdgeData {

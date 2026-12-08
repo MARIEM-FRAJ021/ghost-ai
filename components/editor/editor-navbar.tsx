@@ -1,7 +1,16 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { UserButton } from "@clerk/nextjs";
-import { LayoutTemplate, PanelLeftClose, PanelLeftOpen, Sparkles } from "lucide-react";
+import {
+  CloudCheck,
+  CloudOff,
+  LayoutTemplate,
+  LoaderCircle,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Sparkles,
+} from "lucide-react";
 
 import { ShareProjectButton } from "@/components/editor/share-dialog";
 import { Button } from "@/components/ui/button";
@@ -17,6 +26,9 @@ interface EditorNavbarProps {
   projectId?: string;
   isAiSidebarOpen?: boolean;
   onToggleAiSidebar?: () => void;
+  canvasSaveStatus?: "saving" | "saved" | "error";
+  onSaveCanvas?: () => Promise<void>;
+  context?: "workspace" | "editor-home";
 }
 
 export function EditorNavbar({
@@ -26,9 +38,39 @@ export function EditorNavbar({
   projectId,
   isAiSidebarOpen,
   onToggleAiSidebar,
+  canvasSaveStatus = "saved",
+  onSaveCanvas,
+  context = "editor-home",
 }: EditorNavbarProps) {
   const ToggleIcon = isSidebarOpen ? PanelLeftClose : PanelLeftOpen;
   const { openModal } = useStarterTemplates();
+  const [saveNotice, setSaveNotice] = useState<"saved" | "error" | null>(null);
+  const previousSaveStatusRef = useRef(canvasSaveStatus);
+
+  useEffect(() => {
+    const previousStatus = previousSaveStatusRef.current;
+    previousSaveStatusRef.current = canvasSaveStatus;
+
+    if (canvasSaveStatus === "saving") {
+      return;
+    }
+
+    if (
+      canvasSaveStatus !== "error" &&
+      !(canvasSaveStatus === "saved" && previousStatus === "saving")
+    ) {
+      return;
+    }
+
+    const showTimer = window.setTimeout(() => {
+      setSaveNotice(canvasSaveStatus);
+    }, 0);
+    const clearTimer = window.setTimeout(() => setSaveNotice(null), 1500);
+    return () => {
+      window.clearTimeout(showTimer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [canvasSaveStatus]);
 
   return (
     <header
@@ -67,6 +109,40 @@ export function EditorNavbar({
               type="button"
               variant="ghost"
               size="sm"
+              aria-label={
+                canvasSaveStatus === "saving"
+                  ? "Saving canvas"
+                  : saveNotice === "error"
+                    ? "Canvas save failed"
+                    : saveNotice === "saved"
+                      ? "Canvas saved"
+                      : "Save canvas"
+              }
+              disabled={!onSaveCanvas || canvasSaveStatus === "saving"}
+              onClick={() => void onSaveCanvas?.()}
+              className="h-8 gap-1.5 rounded-xl border border-surface-border bg-elevated px-3 text-xs font-medium text-copy-secondary hover:bg-subtle hover:text-copy-primary"
+            >
+              {canvasSaveStatus === "saving" ? (
+                <LoaderCircle className="h-4 w-4 animate-spin" />
+              ) : saveNotice === "error" ? (
+                <CloudOff className="h-4 w-4 text-state-error" />
+              ) : saveNotice === "saved" ? (
+                <CloudCheck className="h-4 w-4 text-state-success" />
+              ) : null}
+              <span>
+                {canvasSaveStatus === "saving"
+                  ? "Saving..."
+                  : saveNotice === "error"
+                    ? "Error"
+                    : saveNotice === "saved"
+                      ? "Saved"
+                      : "Save"}
+              </span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
               aria-label="Open starter templates"
               onClick={openModal}
               className="h-8 gap-1.5 rounded-xl border border-surface-border bg-elevated px-3 text-xs font-medium text-copy-secondary hover:bg-subtle hover:text-copy-primary"
@@ -97,7 +173,7 @@ export function EditorNavbar({
             )}
           </>
         ) : null}
-        <UserButton />
+        {context === "editor-home" ? <UserButton /> : null}
       </div>
     </header>
   );

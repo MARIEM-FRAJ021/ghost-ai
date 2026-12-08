@@ -11,7 +11,7 @@ declare global {
       // Real-time cursor coordinates
       cursor: { x: number; y: number } | null;
       // Whether the user is currently thinking/typing
-      isThinking: boolean;
+      thinking: boolean;
     };
 
     // The Storage tree for the room, for useMutation, useStorage, etc.
