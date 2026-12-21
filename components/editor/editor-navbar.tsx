@@ -101,7 +101,7 @@ export function EditorNavbar({
           </div>
         ) : null}
       </div>
-      <div className="flex shrink-0 items-center justify-end gap-2">
+      <div className="ml-auto flex shrink-0 items-center justify-end gap-2">
         {projectName ? (
           <>
             {projectId ? <ShareProjectButton key={projectId} projectId={projectId} /> : null}
@@ -163,7 +163,7 @@ export function EditorNavbar({
                 className={cn(
                   "h-8 gap-1.5 rounded-xl px-3 text-xs font-medium transition-colors",
                   isAiSidebarOpen
-                    ? "bg-brand text-primary-foreground hover:bg-brand/90 hover:text-primary-foreground"
+                    ? "bg-brand text-primary-foreground aria-expanded:bg-brand aria-expanded:text-primary-foreground hover:bg-brand/90 hover:text-primary-foreground"
                     : "border border-surface-border bg-elevated text-copy-secondary hover:bg-subtle hover:text-copy-primary",
                 )}
               >

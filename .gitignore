@@ -52,3 +52,5 @@ next-env.d.ts
 !/.agent/skills/**
 
 /app/generated/prisma
+
+.trigger

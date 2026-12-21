@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
+import { cn } from "@/lib/utils";
 import { ShapeDragPayload, NodeShape, NODE_COLORS } from "@/types/canvas";
 
 export let nodeCounter = 0;
@@ -95,7 +96,11 @@ const SHAPES: ShapeItem[] = [
   },
 ];
 
-export function ShapePanel() {
+interface ShapePanelProps {
+  isAiSidebarOpen: boolean;
+}
+
+export function ShapePanel({ isAiSidebarOpen }: ShapePanelProps) {
   const createDragPreview = useCallback(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 1;
@@ -131,11 +136,21 @@ export function ShapePanel() {
   );
 
   return (
+    // The positioning layer spans only the visible canvas (left of an open AI
+    // sidebar, which is full width below `md`), so the panel is centered there
+    // and never sits over the sidebar. On narrow canvases it is raised above
+    // the bottom-left zoom bar instead of overlapping it.
     <div
-      className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50"
-      aria-label="Shape panel"
-      role="toolbar"
+      className={cn(
+        "pointer-events-none fixed inset-x-0 bottom-0 z-20 @container",
+        isAiSidebarOpen && "max-md:hidden md:right-80 lg:right-96",
+      )}
     >
+      <div
+        className="pointer-events-auto absolute bottom-6 left-1/2 -translate-x-1/2 @max-[34rem]:bottom-20"
+        aria-label="Shape panel"
+        role="toolbar"
+      >
       <div className="shape-panel flex items-center gap-1 rounded-2xl bg-elevated/90 backdrop-blur-md border border-surface-border/50 p-2 shadow-xl">
         {SHAPES.map((shapeItem) => (
           <button
@@ -151,6 +166,7 @@ export function ShapePanel() {
             {shapeItem.icon}
           </button>
         ))}
+      </div>
       </div>
     </div>
   );

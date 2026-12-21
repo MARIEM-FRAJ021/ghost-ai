@@ -1,16 +1,18 @@
-
 "use client";
 
 import { useParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
-import { AiSidebar } from "@/components/editor/ai-sidebar";
+import { AiSidebarStateProvider } from "@/components/editor/ai-sidebar-context";
 import { EditorNavbar } from "@/components/editor/editor-navbar";
 import { ProjectDialogs } from "@/components/editor/project-dialogs";
 import { ProjectSidebar } from "@/components/editor/project-sidebar";
 import { ProjectDialogsProvider } from "@/components/editor/use-project-dialogs";
 import { StarterTemplatesProvider } from "@/components/editor/starter-templates-modal";
-import { CanvasSaveProvider, useCanvasSaveStatus } from "@/components/editor/canvas-save-context";
+import {
+  CanvasSaveProvider,
+  useCanvasSaveStatus,
+} from "@/components/editor/canvas-save-context";
 import type { Project } from "@/lib/projects";
 import { decodeRoomId } from "@/lib/room-id";
 
@@ -26,16 +28,26 @@ export function EditorShell({
   sharedProjects,
 }: EditorShellProps) {
   const params = useParams<{ roomId?: string }>();
+  const activeRoomId = params.roomId
+    ? decodeRoomId(params.roomId)
+    : "editor-home";
 
+  // ProjectDialogsProvider must stay outside the per-room key: its project
+  // actions schedule a router.refresh() after navigating to a new/deleted
+  // project, and remounting it on room change would drop that pending refresh,
+  // leaving the sidebar's project list (and its selection) stale.
   return (
-    <CanvasSaveProvider key={params.roomId ?? "editor-home"}>
-      <EditorShellContent
-        ownedProjects={ownedProjects}
-        sharedProjects={sharedProjects}
-      >
-        {children}
-      </EditorShellContent>
-    </CanvasSaveProvider>
+    <ProjectDialogsProvider>
+      <CanvasSaveProvider key={activeRoomId}>
+        <EditorShellContent
+          key={activeRoomId}
+          ownedProjects={ownedProjects}
+          sharedProjects={sharedProjects}
+        >
+          {children}
+        </EditorShellContent>
+      </CanvasSaveProvider>
+    </ProjectDialogsProvider>
   );
 }
 
@@ -47,10 +59,8 @@ function EditorShellContent({
   const params = useParams<{ roomId?: string }>();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isAiSidebarOpen, setIsAiSidebarOpen] = useState(false);
-  const {
-    status: canvasSaveStatus,
-    saveNow: saveCanvas,
-  } = useCanvasSaveStatus();
+  const { status: canvasSaveStatus, saveNow: saveCanvas } =
+    useCanvasSaveStatus();
 
   function toggleProjectSidebar() {
     setIsSidebarOpen((open) => !open);
@@ -68,9 +78,7 @@ function EditorShellContent({
     setIsAiSidebarOpen(false);
   }
 
-  const activeRoomId = params.roomId
-    ? decodeRoomId(params.roomId)
-    : undefined;
+  const activeRoomId = params.roomId ? decodeRoomId(params.roomId) : undefined;
 
   const activeProject = activeRoomId
     ? [...ownedProjects, ...sharedProjects].find(
@@ -78,66 +86,61 @@ function EditorShellContent({
       )
     : undefined;
 
-  if (!activeProject && isAiSidebarOpen) {
-    setIsAiSidebarOpen(false);
-  }
-
   return (
-    <StarterTemplatesProvider roomId={activeRoomId}>
-      <ProjectDialogsProvider>
-      <div className="flex h-screen flex-col overflow-hidden bg-base">
-        <EditorNavbar
-          context={activeProject ? "workspace" : "editor-home"}
-          isSidebarOpen={isSidebarOpen}
-          onToggleSidebar={toggleProjectSidebar}
-          projectName={activeProject?.name}
-          projectId={activeProject?.id}
-          canvasSaveStatus={canvasSaveStatus}
-          onSaveCanvas={saveCanvas ?? undefined}
-          isAiSidebarOpen={activeProject ? isAiSidebarOpen : undefined}
-          onToggleAiSidebar={activeProject ? toggleAiSidebar : undefined}
-        />
-
-        <div className="relative flex min-h-0 flex-1 overflow-hidden">
-          {isSidebarOpen && (
-            <button
-              type="button"
-              aria-label="Close projects sidebar"
-              className="absolute inset-0 z-20 bg-base/70 backdrop-blur-sm md:hidden"
-              onClick={closeProjectSidebar}
-            />
-          )}
-
-          {isAiSidebarOpen && (
-            <button
-              type="button"
-              aria-label="Close AI sidebar"
-              className="absolute inset-0 z-20 bg-base/70 backdrop-blur-sm md:hidden"
-              onClick={closeAiSidebar}
-            />
-          )}
-
-          <ProjectSidebar
-            isOpen={isSidebarOpen}
-            ownedProjects={ownedProjects}
-            sharedProjects={sharedProjects}
-            activeRoomId={activeRoomId}
-            onClose={closeProjectSidebar}
+    <AiSidebarStateProvider
+      isOpen={isAiSidebarOpen}
+      onClose={closeAiSidebar}
+      projectId={activeRoomId}
+    >
+      <StarterTemplatesProvider roomId={activeRoomId}>
+        <div className="flex h-screen flex-col overflow-hidden bg-base">
+          <EditorNavbar
+            context={activeProject ? "workspace" : "editor-home"}
+            isSidebarOpen={isSidebarOpen}
+            onToggleSidebar={toggleProjectSidebar}
+            projectName={activeProject?.name}
+            projectId={activeProject?.id}
+            canvasSaveStatus={canvasSaveStatus}
+            onSaveCanvas={saveCanvas ?? undefined}
+            isAiSidebarOpen={activeProject ? isAiSidebarOpen : undefined}
+            onToggleAiSidebar={activeProject ? toggleAiSidebar : undefined}
           />
 
-          <main className="relative h-full w-full min-w-0 flex-1 overflow-hidden">
-            {children}
-          </main>
+          <div className="relative flex min-h-0 flex-1 overflow-hidden">
+            {isSidebarOpen && (
+              <button
+                type="button"
+                aria-label="Close projects sidebar"
+                className="absolute inset-0 z-20 bg-base/70 backdrop-blur-sm md:hidden"
+                onClick={closeProjectSidebar}
+              />
+            )}
 
-          <AiSidebar
-            isOpen={isAiSidebarOpen}
-            onClose={closeAiSidebar}
-          />
+            {isAiSidebarOpen && (
+              <button
+                type="button"
+                aria-label="Close AI sidebar"
+                className="absolute inset-0 z-20 bg-base/70 backdrop-blur-sm md:hidden"
+                onClick={closeAiSidebar}
+              />
+            )}
+
+            <ProjectSidebar
+              isOpen={isSidebarOpen}
+              ownedProjects={ownedProjects}
+              sharedProjects={sharedProjects}
+              activeRoomId={activeRoomId}
+              onClose={closeProjectSidebar}
+            />
+
+            <main className="relative h-full w-full min-w-0 flex-1 overflow-hidden">
+              {children}
+            </main>
+          </div>
+
+          <ProjectDialogs />
         </div>
-
-        <ProjectDialogs />
-      </div>
-      </ProjectDialogsProvider>
-    </StarterTemplatesProvider>
+      </StarterTemplatesProvider>
+    </AiSidebarStateProvider>
   );
 }
