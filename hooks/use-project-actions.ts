@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, usePathname } from "next/navigation";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
 import type { Project } from "@/lib/projects";
 
@@ -59,6 +59,18 @@ export function useProjectActions() {
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Set when we navigate after creating/deleting a project. Calling router.refresh()
+  // in the same tick as router.push() races the navigation (the refresh targets
+  // the old route and can supersede the push), so we refresh only once the
+  // pathname has actually changed.
+  const refreshAfterNavigation = useRef(false);
+
+  useEffect(() => {
+    if (refreshAfterNavigation.current) {
+      refreshAfterNavigation.current = false;
+      router.refresh();
+    }
+  }, [pathname, router]);
 
   const projectSlug = useMemo(() => createSlug(projectName), [projectName]);
   const roomId = projectSlug && suffix ? `${projectSlug}-${suffix}` : "";
@@ -129,9 +141,15 @@ export function useProjectActions() {
         });
         const id = data?.project?.id ?? roomId;
 
+        const target = `/editor/${encodeURIComponent(id)}`;
+
         reset();
-        router.push(`/editor/${encodeURIComponent(id)}`);
-        router.refresh();
+        if (pathname === target) {
+          router.refresh();
+        } else {
+          refreshAfterNavigation.current = true;
+          router.push(target);
+        }
       } catch (cause) {
         failWith(cause);
       }
@@ -173,9 +191,11 @@ export function useProjectActions() {
 
       reset();
       if (isActiveWorkspace) {
+        refreshAfterNavigation.current = true;
         router.replace("/editor");
+      } else {
+        router.refresh();
       }
-      router.refresh();
     } catch (cause) {
       failWith(cause);
     }

@@ -98,7 +98,17 @@ import {
   useNodes,
   useEdges,
 } from "@xyflow/react";
-import { ZoomIn, ZoomOut, Maximize, Undo2, Redo2 } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  LoaderCircle,
+  Maximize,
+  Redo2,
+  Sparkles,
+  Undo2,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import type { OnConnect } from "@xyflow/system";
 import "@xyflow/react/dist/style.css";
 import "@liveblocks/react-ui/styles.css";
@@ -118,6 +128,8 @@ import { useUser, UserButton } from "@clerk/nextjs";
 import { useCanvasAutosave } from "@/hooks/use-canvas-autosave";
 import { useCanvasSaveStatus } from "@/components/editor/canvas-save-context";
 import { Button } from "@/components/ui/button";
+import { AiSidebar } from "@/components/editor/ai-sidebar";
+import { useAiSidebarState } from "@/components/editor/ai-sidebar-context";
 
 interface CanvasWrapperProps {
   roomId: string;
@@ -809,6 +821,16 @@ const CANVAS_NODE_TYPES = {
   canvasNode: CanvasNodeView,
 };
 
+function getEdgeLabelOffset(edgeId: string) {
+  let hash = 0;
+  for (const character of edgeId) {
+    hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
+  }
+
+  const offsets = [-24, -12, 0, 12, 24];
+  return offsets[hash % offsets.length];
+}
+
 function CanvasEdgeView({
   id,
   data,
@@ -833,7 +855,9 @@ function CanvasEdgeView({
     targetY,
     sourcePosition,
     targetPosition,
-    borderRadius: 8,
+    borderRadius: 10,
+    offset: 28,
+    stepPosition: 0.5,
   });
 
   const updateEdgeLabel = useMutation(
@@ -877,13 +901,19 @@ function CanvasEdgeView({
   const isActive = selected || isHovered;
   const label = data?.label?.trim() ?? "";
   const labelWidth = Math.min(180, Math.max(56, (draftLabel.length || 5) * 8.5 + 24));
+  const labelOffset = getEdgeLabelOffset(id);
+  const isHorizontal =
+    sourcePosition === Position.Left ||
+    sourcePosition === Position.Right;
+  const routedLabelX = labelX + (isHorizontal ? 0 : labelOffset);
+  const routedLabelY = labelY + (isHorizontal ? labelOffset : 0);
 
   return (
     <>
       <BaseEdge
         id={id}
         path={edgePath}
-        markerEnd={markerEnd}
+        markerEnd={markerEnd ?? MarkerType.ArrowClosed}
         interactionWidth={24}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
@@ -905,7 +935,7 @@ function CanvasEdgeView({
           <div
             className="nodrag nopan absolute"
             style={{
-              transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+              transform: `translate(-50%, -50%) translate(${routedLabelX}px, ${routedLabelY}px)`,
               pointerEvents: "all",
             }}
             onPointerDown={(event) => event.stopPropagation()}
@@ -1031,6 +1061,51 @@ function PresenceAvatars({ currentUserId }: { currentUserId: string | undefined 
   );
 }
 
+function AiStatusFeed() {
+  const status = useStorage(
+    (root) => root.statusFeed?.status ?? null,
+  );
+  const message = useStorage(
+    (root) => root.statusFeed?.message ?? null,
+  );
+
+  if (!status || !message) return null;
+
+  const icon =
+    status === "processing" ? (
+      <LoaderCircle className="h-4 w-4 animate-spin" />
+    ) : status === "complete" ? (
+      <CheckCircle2 className="h-4 w-4" />
+    ) : status === "error" ? (
+      <AlertCircle className="h-4 w-4" />
+    ) : (
+      <Sparkles className="h-4 w-4" />
+    );
+
+  return (
+    <Panel position="top-left" className="!m-4">
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex max-w-72 items-center gap-2 rounded-2xl border border-accent-ai/30 bg-elevated/90 px-3 py-2 text-xs text-copy-secondary shadow-xl backdrop-blur-md"
+      >
+        <span
+          className={
+            status === "error"
+              ? "text-state-error"
+              : status === "complete"
+                ? "text-state-success"
+                : "text-accent-ai-text"
+          }
+        >
+          {icon}
+        </span>
+        <span>{message}</span>
+      </div>
+    </Panel>
+  );
+}
+
 function LiveCollaboratorCursors({ currentUserId }: { currentUserId: string | undefined }) {
   const others = useOthers();
   const [transformX, transformY, zoom] = useStore((state) => [
@@ -1063,10 +1138,16 @@ function LiveCollaboratorCursors({ currentUserId }: { currentUserId: string | un
                 <path d="M5 3l14 9-6 2-3 6z" />
               </svg>
               <span
-                className="absolute left-4 top-4 whitespace-nowrap rounded-lg px-2 py-1 text-[11px] font-medium text-copy-primary shadow-md"
+                className="absolute left-4 top-4 inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1 text-[11px] font-medium text-copy-primary shadow-md"
                 style={{ backgroundColor: other.info?.color || "var(--accent-primary)" }}
               >
-                {other.info?.name || "Collaborator"}
+                <span>{other.info?.name || "Collaborator"}</span>
+                {other.presence.thinking ? (
+                  <LoaderCircle
+                    className="h-3 w-3 animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : null}
               </span>
             </div>
           ) : null,
@@ -1074,6 +1155,12 @@ function LiveCollaboratorCursors({ currentUserId }: { currentUserId: string | un
     </>
   );
 }
+
+// Large generated diagrams need to zoom out further than React Flow's 0.5 default.
+const CANVAS_MIN_ZOOM = 0.2;
+// Space kept clear around fitted nodes: top for the status panel, bottom for
+// the zoom bar and shape panel (including its raised position on narrow canvases).
+const FIT_VIEW_INSET_PX = { top: 72, bottom: 160, side: 48 } as const;
 
 function ReactFlowInner({
   nodes,
@@ -1102,6 +1189,25 @@ function ReactFlowInner({
 }) {
   const reactFlowInstance = useReactFlow<CanvasNode, CanvasEdge>();
   const { user } = useUser();
+  const { isOpen: isAiSidebarOpen } = useAiSidebarState();
+
+  // Frames every node inside the part of the canvas that is not covered by
+  // the floating chrome (status panel, zoom bar, shape panel, AI sidebar).
+  const fitCanvasView = useCallback(() => {
+    const sidebarWidth = isAiSidebarOpen
+      ? document.getElementById("ai-sidebar")?.getBoundingClientRect().width ?? 0
+      : 0;
+    void reactFlowInstance.fitView({
+      duration: 200,
+      minZoom: CANVAS_MIN_ZOOM,
+      padding: {
+        top: `${FIT_VIEW_INSET_PX.top}px`,
+        bottom: `${FIT_VIEW_INSET_PX.bottom}px`,
+        left: `${FIT_VIEW_INSET_PX.side}px`,
+        right: `${sidebarWidth + FIT_VIEW_INSET_PX.side}px`,
+      },
+    });
+  }, [isAiSidebarOpen, reactFlowInstance]);
   const [, updateMyPresence] = useMyPresence();
   const undo = useUndo();
   const redo = useRedo();
@@ -1154,9 +1260,7 @@ function ReactFlowInner({
     replaceTemplateInStorage(pendingTemplate.template);
     clearPendingTemplate();
 
-    const timer = window.setTimeout(() => {
-      void reactFlowInstance.fitView({ duration: 200, padding: 0.12 });
-    }, 100);
+    const timer = window.setTimeout(fitCanvasView, 100);
 
     return () => window.clearTimeout(timer);
   }, [
@@ -1164,7 +1268,7 @@ function ReactFlowInner({
     roomId,
     clearPendingTemplate,
     replaceTemplateInStorage,
-    reactFlowInstance,
+    fitCanvasView,
   ]);
 
   const handleDragOver = useCallback((event: React.DragEvent) => {
@@ -1262,9 +1366,11 @@ function ReactFlowInner({
         markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18 },
       }}
       connectionMode={ConnectionMode.Loose}
+      minZoom={CANVAS_MIN_ZOOM}
     >
       <PresenceAvatars currentUserId={user?.id} />
       <LiveCollaboratorCursors currentUserId={user?.id} />
+      <AiStatusFeed />
       <Background
           variant={BackgroundVariant.Dots}
           gap={20}
@@ -1287,7 +1393,7 @@ function ReactFlowInner({
           </button>
           <button
             type="button"
-            onClick={() => void reactFlowInstance.fitView({ duration: 200 })}
+            onClick={fitCanvasView}
             className="flex h-9 w-9 items-center justify-center rounded-xl text-copy-secondary transition-colors hover:bg-subtle hover:text-copy-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             aria-label="Fit view"
             title="Fit view"
@@ -1467,6 +1573,7 @@ export function CanvasWrapper({ roomId, children }: CanvasWrapperProps) {
   const [lostConnectionTimeout, setLostConnectionTimeout] = useState(5000);
   const [preventUnsavedChanges, setPreventUnsavedChanges] = useState(true);
   const [accessRevoked, setAccessRevoked] = useState(false);
+  const aiSidebarState = useAiSidebarState();
 
   // Load config for LiveblocksProvider props
   useEffect(() => {
@@ -1531,9 +1638,10 @@ export function CanvasWrapper({ roomId, children }: CanvasWrapperProps) {
           <MigrationWrapper>
             <CanvasContent roomId={decodeRoomId(roomId)} />
           </MigrationWrapper>
-          <ShapePanel />
+          <ShapePanel isAiSidebarOpen={aiSidebarState.isOpen} />
         </ClientSideSuspense>
         {children}
+        <AiSidebar {...aiSidebarState} />
       </RoomProvider>
     </LiveblocksProvider>
   );

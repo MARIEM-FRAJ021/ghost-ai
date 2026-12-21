@@ -59,5 +59,19 @@ export const liveblocks = {
     roomId: string,
     event: { type: "ACCESS_REVOKED"; userId: string },
   ) => getLiveblocksClient().broadcastEvent(roomId, event),
+  setPresence: (
+    roomId: string,
+    params: Parameters<Liveblocks["setPresence"]>[1],
+  ) => getLiveblocksClient().setPresence(roomId, params),
   identifyUser: (userId: string, options: { userInfo: { name: string; avatar: string; color: string }; groupIds?: string[]; organizationId?: string }) => getLiveblocksClient().identifyUser({ userId, groupIds: options.groupIds ?? [], organizationId: options.organizationId }, { userInfo: options.userInfo }),
+  getStorageDocument: (
+    roomId: string,
+    format: "plain-lson" | "json",
+  ) => format === "json"
+    ? getLiveblocksClient().getStorageDocument(roomId, "json")
+    : getLiveblocksClient().getStorageDocument(roomId, "plain-lson"),
+  mutateStorage: (
+    roomId: string,
+    callback: Parameters<Liveblocks["mutateStorage"]>[1],
+  ) => getLiveblocksClient().mutateStorage(roomId, callback),
 };

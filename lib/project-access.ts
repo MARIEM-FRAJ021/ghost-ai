@@ -1,4 +1,5 @@
 import { currentUser } from "@clerk/nextjs/server";
+import { cache } from "react";
 
 import { prisma } from "@/lib/prisma";
 
@@ -9,7 +10,9 @@ export interface CurrentIdentity {
   verifiedEmails: string[];
 }
 
-export async function getCurrentIdentity(): Promise<CurrentIdentity | null> {
+// Cached per request: the editor layout and room page both need the identity,
+// and currentUser() is a network call to Clerk's Backend API.
+export const getCurrentIdentity = cache(async function getCurrentIdentity(): Promise<CurrentIdentity | null> {
   const user = await currentUser();
   if (!user) {
     return null;
@@ -22,7 +25,7 @@ export async function getCurrentIdentity(): Promise<CurrentIdentity | null> {
       .filter((email) => email.verification?.status === "verified")
       .map((email) => email.emailAddress),
   };
-}
+});
 
 export interface ProjectAccess {
   id: string;

@@ -21,6 +21,7 @@ declare global {
         nodes: LiveMap<string, LsonNode>;
         edges: LiveMap<string, LiveblocksEdge<CanvasEdge>>;
       }>;
+      statusFeed?: LiveObject<AiStatusFeed>;
     };
 
     // Custom user info set when authenticating with a secret key
@@ -47,6 +48,12 @@ declare global {
 
     // Custom room info set with resolveRoomsInfo, for useRoomInfo
     RoomInfo: Record<string, never>;
+  }
+
+  interface AiStatusFeed extends Record<string, string> {
+    status: "start" | "processing" | "complete" | "error";
+    message: string;
+    updatedAt: string;
   }
 }
 
