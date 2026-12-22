@@ -366,11 +366,17 @@ function CanvasContent({ roomId }: { roomId: string }) {
     setLoadResolved(true);
   }, [hydrationPending, liveblocksNodes, liveblocksEdges]);
 
+  // Every open tab saves its own view of the canvas. A tab that has lost its
+  // Liveblocks connection still shows (and lets the user edit) an outdated
+  // view, and saving it overwrote newer work from other tabs in the stored
+  // canvas, which an empty room is later hydrated from. Saving only while
+  // connected means that once the tab reconnects, it saves the merged state.
+  const roomStatus = useStatus();
   const { saveNow } = useCanvasAutosave({
     projectId: roomId,
     nodes: liveblocksNodes ?? [],
     edges: liveblocksEdges ?? [],
-    enabled: loadResolved,
+    enabled: loadResolved && roomStatus === "connected",
     onStatusChange: setCanvasSaveStatus,
   });
 
@@ -436,7 +442,23 @@ function CanvasContent({ roomId }: { roomId: string }) {
       for (const nodeId of nodeIds) {
         nodesMap?.delete(nodeId);
       }
-      for (const edgeId of edgeIds) {
+      // A node's edges go with it. They are hidden once their node is gone,
+      // but were left in storage (and in the saved canvas and specs) pointing
+      // at a node that no longer exists.
+      const removedNodeIds = new Set(nodeIds);
+      const connectedEdgeIds = removedNodeIds.size
+        ? Array.from(edgesMap?.entries() ?? [])
+            .filter(([, edge]) => {
+              const source = edge?.get("source");
+              const target = edge?.get("target");
+              return (
+                (typeof source === "string" && removedNodeIds.has(source)) ||
+                (typeof target === "string" && removedNodeIds.has(target))
+              );
+            })
+            .map(([edgeId]) => edgeId)
+        : [];
+      for (const edgeId of new Set([...edgeIds, ...connectedEdgeIds])) {
         edgesMap?.delete(edgeId);
       }
 
