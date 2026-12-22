@@ -216,12 +216,12 @@ const markdownComponents: Components = {
     </h1>
   ),
   h2: ({ children }) => (
-    <h2 className="mt-6 mb-2 border-b border-surface-border pb-1 text-lg font-semibold text-copy-primary first:mt-0">
+    <h2 className="mt-8 mb-3 border-b border-surface-border pb-1 text-lg font-semibold text-copy-primary first:mt-0">
       {children}
     </h2>
   ),
   h3: ({ children }) => (
-    <h3 className="mt-4 mb-2 text-base font-semibold text-copy-primary">
+    <h3 className="mt-6 mb-2 text-base font-semibold text-copy-primary">
       {children}
     </h3>
   ),
@@ -230,14 +230,14 @@ const markdownComponents: Components = {
       {children}
     </h4>
   ),
-  p: ({ children }) => <p className="my-2 leading-relaxed">{children}</p>,
+  p: ({ children }) => <p className="my-3 leading-7">{children}</p>,
   ul: ({ children }) => (
-    <ul className="my-2 list-disc space-y-1 pl-5">{children}</ul>
+    <ul className="my-3 list-disc space-y-1.5 pl-5">{children}</ul>
   ),
   ol: ({ children }) => (
-    <ol className="my-2 list-decimal space-y-1 pl-5">{children}</ol>
+    <ol className="my-3 list-decimal space-y-1.5 pl-5">{children}</ol>
   ),
-  li: ({ children }) => <li className="leading-relaxed">{children}</li>,
+  li: ({ children }) => <li className="pl-1 leading-7 marker:text-copy-muted">{children}</li>,
   a: ({ children, href }) => (
     <a
       href={href}
@@ -258,18 +258,18 @@ const markdownComponents: Components = {
   ),
   hr: () => <hr className="my-4 border-surface-border" />,
   pre: ({ children }) => (
-    <pre className="my-3 overflow-x-auto rounded-xl border border-surface-border bg-base p-3 font-mono text-xs leading-relaxed text-copy-primary [&_code]:bg-transparent [&_code]:p-0">
+    <pre className="my-3 overflow-x-auto rounded-xl border border-surface-border bg-base p-3 font-mono text-xs leading-relaxed text-copy-primary [overflow-wrap:normal] [&_code]:bg-transparent [&_code]:p-0">
       {children}
     </pre>
   ),
   code: ({ children }) => (
-    <code className="rounded bg-subtle px-1 py-0.5 font-mono text-xs text-copy-primary">
+    <code className="rounded bg-subtle px-1 py-0.5 font-mono text-xs break-words text-copy-primary">
       {children}
     </code>
   ),
   table: ({ children }) => (
     <div className="my-3 overflow-x-auto">
-      <table className="w-full border-collapse text-xs">{children}</table>
+      <table className="w-full border-collapse text-xs [overflow-wrap:normal]">{children}</table>
     </div>
   ),
   th: ({ children }) => (
@@ -378,8 +378,8 @@ function SpecPreviewBody({ projectId, specId }: SpecPreviewBodyProps) {
   }, [projectId, specId, requestKey]);
 
   return (
-    <ScrollArea className="min-h-0 flex-1 overflow-hidden">
-      <div className="px-5 py-4 text-sm">
+    <ScrollArea className="min-h-0 flex-1 overflow-hidden [&_[data-slot=scroll-area-viewport]>div]:block!">
+      <div className="mx-auto w-full max-w-[72ch] min-w-0 px-6 py-5 text-sm leading-relaxed break-words [overflow-wrap:anywhere]">
         {state.status === "loading" ? (
           <div
             role="status"
