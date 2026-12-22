@@ -119,6 +119,8 @@ function fixture() {
   const dependencies = {
     "@clerk/nextjs/server": clerk,
     "next/server": { NextResponse: { json: Response.json } },
+    // React's per-request memoization; a passthrough keeps each call observable in tests.
+    react: { cache: (fn) => fn },
     "@/lib/prisma": { prisma },
     "@/lib/liveblocks": { liveblocks, getUserColor: () => "#000000" },
   };
