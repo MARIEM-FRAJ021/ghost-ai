@@ -10,14 +10,11 @@ export interface CurrentIdentity {
   verifiedEmails: string[];
 }
 
-// Cached per request: the editor layout and room page both need the identity,
-// and currentUser() is a network call to Clerk's Backend API.
-export const getCurrentIdentity = cache(async function getCurrentIdentity(): Promise<CurrentIdentity | null> {
-  const user = await currentUser();
-  if (!user) {
-    return null;
-  }
+type ClerkUser = NonNullable<Awaited<ReturnType<typeof currentUser>>>;
 
+// For callers that already fetched the Clerk user and need its profile too,
+// so they do not fetch it a second time through getCurrentIdentity().
+export function identityFromUser(user: ClerkUser): CurrentIdentity {
   return {
     userId: user.id,
     primaryEmail: user.primaryEmailAddress?.emailAddress ?? null,
@@ -25,6 +22,13 @@ export const getCurrentIdentity = cache(async function getCurrentIdentity(): Pro
       .filter((email) => email.verification?.status === "verified")
       .map((email) => email.emailAddress),
   };
+}
+
+// Cached per request: the editor layout and room page both need the identity,
+// and currentUser() is a network call to Clerk's Backend API.
+export const getCurrentIdentity = cache(async function getCurrentIdentity(): Promise<CurrentIdentity | null> {
+  const user = await currentUser();
+  return user ? identityFromUser(user) : null;
 });
 
 export interface ProjectAccess {

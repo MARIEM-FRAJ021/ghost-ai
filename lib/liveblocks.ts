@@ -55,6 +55,10 @@ export const liveblocks = {
     roomId: string,
     options: Parameters<Liveblocks["updateRoom"]>[1],
   ) => getLiveblocksClient().updateRoom(roomId, options),
+  upsertRoom: (
+    roomId: string,
+    options: Parameters<Liveblocks["upsertRoom"]>[1],
+  ) => getLiveblocksClient().upsertRoom(roomId, options),
   broadcastEvent: (
     roomId: string,
     event: { type: "ACCESS_REVOKED"; userId: string },

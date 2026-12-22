@@ -34,6 +34,7 @@ function fixture() {
   let clerkUsers = [];
   const roomCreations = [];
   const roomUpdates = [];
+  const roomUpserts = [];
   const broadcasts = [];
   const projects = [
     { id: "p1", name: "One", ownerId: "owner" },
@@ -108,6 +109,9 @@ function fixture() {
     getOrCreateRoom: async (roomId, options) => {
       roomCreations.push({ roomId, options });
     },
+    upsertRoom: async (roomId, options) => {
+      roomUpserts.push({ roomId, options });
+    },
     updateRoom: async (roomId, options) => {
       roomUpdates.push({ roomId, options });
     },
@@ -154,6 +158,7 @@ function fixture() {
     getRecords: () => records,
     getRoomCreations: () => roomCreations,
     getRoomUpdates: () => roomUpdates,
+    getRoomUpserts: () => roomUpserts,
     getBroadcasts: () => broadcasts,
   };
 }
@@ -297,15 +302,17 @@ test("Liveblocks auth grants write access only to the authenticated project memb
   }));
 
   assert.equal(response.status, 200);
-  assert.deepEqual(f.getRoomCreations(), [{
-    roomId: "p1",
-    options: { defaultAccesses: [] },
-  }]);
-  assert.deepEqual(f.getRoomUpdates(), [{
+  // One upsert creates the room if needed and sets it private with write
+  // access for this member only.
+  assert.deepEqual(f.getRoomUpserts(), [{
     roomId: "p1",
     options: {
-      defaultAccesses: [],
-      usersAccesses: { "member-user": ["*:write"] },
+      update: {
+        defaultAccesses: [],
+        usersAccesses: { "member-user": ["*:write"] },
+      },
     },
   }]);
+  assert.deepEqual(f.getRoomCreations(), []);
+  assert.deepEqual(f.getRoomUpdates(), []);
 });

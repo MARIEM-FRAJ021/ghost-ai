@@ -1289,6 +1289,13 @@ function ReactFlowInner({
     return () => window.removeEventListener("keydown", handleCanvasKeyDown);
   }, [selectedNodes, selectedEdges, removeNodesAndEdges]);
 
+  const templateFitTimerRef = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (templateFitTimerRef.current !== null) {
+      window.clearTimeout(templateFitTimerRef.current);
+    }
+  }, []);
+
   useEffect(() => {
     if (!pendingTemplate) return;
 
@@ -1300,9 +1307,17 @@ function ReactFlowInner({
     replaceTemplateInStorage(pendingTemplate.template);
     clearPendingTemplate();
 
-    const timer = window.setTimeout(fitCanvasView, 100);
-
-    return () => window.clearTimeout(timer);
+    // The fit is kept in a ref instead of being cancelled by this effect's
+    // cleanup: clearPendingTemplate() above re-runs the effect right away,
+    // and that cleanup cancelled the fit every time, so an imported template
+    // was never framed.
+    if (templateFitTimerRef.current !== null) {
+      window.clearTimeout(templateFitTimerRef.current);
+    }
+    templateFitTimerRef.current = window.setTimeout(() => {
+      templateFitTimerRef.current = null;
+      fitCanvasView();
+    }, 100);
   }, [
     pendingTemplate,
     roomId,

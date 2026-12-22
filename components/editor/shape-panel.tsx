@@ -147,6 +147,9 @@ export function ShapePanel({ isAiSidebarOpen }: ShapePanelProps) {
       className={cn(
         "pointer-events-none fixed inset-x-0 bottom-0 z-20 @container",
         "md:group-data-[project-sidebar=open]/editor:left-80",
+        // Below `md` the projects sidebar is an overlay over a blurred
+        // backdrop; the panel would otherwise sit on top of that backdrop.
+        "max-md:group-data-[project-sidebar=open]/editor:hidden",
         isAiSidebarOpen && "max-md:hidden md:right-80 lg:right-96",
       )}
     >
