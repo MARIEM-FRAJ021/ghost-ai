@@ -1,8 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { Copy, Share2, Trash2, UserRound, Search, X } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Copy, Share2, Trash2, UserRound, Search } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 import { EditorDialog } from "@/components/editor/editor-dialog";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,25 @@ async function request(url: string, init?: RequestInit) {
     throw new Error(body.error || GENERIC_ERROR);
   }
   return response;
+}
+
+// Copies text through a temporary selection, for browsers where
+// `navigator.clipboard` is unavailable or refused. Throws if the copy fails.
+function copyWithSelection(text: string) {
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.appendChild(textarea);
+  try {
+    textarea.select();
+    if (!document.execCommand("copy")) {
+      throw new Error("Copy command was rejected");
+    }
+  } finally {
+    textarea.remove();
+  }
 }
 
 async function searchUsers(projectId: string, query: string): Promise<SearchUser[]> {
@@ -238,10 +257,15 @@ function ShareDialog({
 
   async function copyLink() {
     setError(null);
+    const link = `${window.location.origin}/editor/${encodeURIComponent(projectId)}`;
     try {
-      await navigator.clipboard.writeText(
-        `${window.location.origin}/editor/${encodeURIComponent(projectId)}`,
-      );
+      try {
+        await navigator.clipboard.writeText(link);
+      } catch {
+        // The Clipboard API is missing outside secure contexts and can be
+        // refused by the browser; fall back to the older copy command.
+        copyWithSelection(link);
+      }
       setCopied(true);
       if (copyTimer.current) clearTimeout(copyTimer.current);
       copyTimer.current = setTimeout(() => setCopied(false), 2000);
@@ -354,7 +378,7 @@ function ShareDialog({
               >
                 {!searching && searchResults.length === 0 ? (
                   <li className="px-4 py-3 text-center text-sm text-copy-muted">
-                    No users found matching "{searchQuery}"
+                    No users found matching &ldquo;{searchQuery}&rdquo;
                   </li>
                 ) : (
                   searchResults.map((user, index) => (

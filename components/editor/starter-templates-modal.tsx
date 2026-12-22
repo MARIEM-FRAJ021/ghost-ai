@@ -123,8 +123,8 @@ function TemplateNodePreview({ node, geometry }: {
     const points = `${x + width / 2},${y} ${x + width},${y + height / 2} ${x + width / 2},${y + height} ${x},${y + height / 2}`;
     return <polygon points={points} fill={node.data.color} stroke={node.data.textColor} strokeWidth="1" />;
   } else if (node.data.shape === "hexagon") {
-    const inset = width * 0.18;
-    const points = `${x + inset},${y} ${x + width - inset},${y} ${x + width},${y + height / 2} ${x + width - inset},${y + height} ${x + inset},${y + height} ${x},${y + height / 2}`;
+    // Pointy-top, matching the hexagon drawn on the canvas.
+    const points = `${x + width / 2},${y} ${x + width},${y + height * 0.25} ${x + width},${y + height * 0.75} ${x + width / 2},${y + height} ${x},${y + height * 0.75} ${x},${y + height * 0.25}`;
     return <polygon points={points} fill={node.data.color} stroke={node.data.textColor} strokeWidth="1" />;
   } else if (node.data.shape === "cylinder") {
     const capHeight = Math.min(height * 0.16, 5);
@@ -200,7 +200,7 @@ export function StarterTemplatesModal({ open, onOpenChange, onImport }: StarterT
       open={open}
       onOpenChange={onOpenChange}
       title="Import Template"
-      description="Choose a starter template to pre-populate your canvas. Any existing nodes will be replaced — use ⌘Z to undo."
+      description="Choose a starter template to pre-populate your canvas. Any existing nodes will be replaced — use Undo (Ctrl+Z or ⌘Z) to restore them."
       className="max-w-6xl rounded-xl sm:max-w-6xl [&>div:first-child]:-mx-6 [&>div:first-child]:-mt-6 [&>div:first-child]:border-b [&>div:first-child]:border-surface-border [&>div:first-child]:px-8 [&>div:first-child]:py-5 [&>div:first-child]:pr-12 [&_[data-slot=dialog-title]]:text-base [&_[data-slot=dialog-title]]:!text-copy-primary [&_[data-slot=dialog-description]]:text-xs"
     >
       <div className="max-h-[min(78vh,560px)] overflow-y-auto px-2 pt-2">

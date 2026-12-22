@@ -28,7 +28,6 @@ import {
   useUpdateMyPresence,
 } from "@liveblocks/react";
 import { useRealtimeRun } from "@trigger.dev/react-hooks";
-import type { RealtimeRun } from "@trigger.dev/core/v3";
 
 import { SpecList } from "@/components/editor/spec-list";
 import { Button } from "@/components/ui/button";
@@ -128,7 +127,24 @@ function parseRunTokenResponse(value: unknown): RunTokenResponse | null {
     : null;
 }
 
-function getDesignRunOutcome(run: RealtimeRun<typeof designAgent>): {
+// The parts of a finished run the outcome is built from, shared by the
+// realtime run and the polled `/runs/[runId]` response.
+interface FinishedDesignRun {
+  status: string;
+  isSuccess: boolean;
+  output?: { actionCount?: unknown } | null;
+  error?: { message?: string } | null;
+}
+
+// Statuses of a run that has not started executing yet. A run stays in
+// PENDING_VERSION when no worker version is deployed for its environment.
+const WAITING_RUN_STATUSES = new Set(["PENDING_VERSION", "QUEUED", "DELAYED"]);
+
+// How often the run status route is checked while a design run is active, as
+// a fallback for a realtime update that never arrives.
+const DESIGN_RUN_POLL_INTERVAL_MS = 5000;
+
+function getDesignRunOutcome(run: FinishedDesignRun): {
   succeeded: boolean;
   message: string;
 } {
@@ -147,7 +163,7 @@ function getDesignRunOutcome(run: RealtimeRun<typeof designAgent>): {
             } applied.`,
     };
   }
-  if (run.isCancelled) {
+  if (run.status === "CANCELED") {
     return { succeeded: false, message: "Design generation was cancelled." };
   }
 
@@ -518,6 +534,64 @@ function AiSidebarContent({
     finishDesignRun(designRun.runId, getDesignRunOutcome(realtimeRun));
   }, [designRun, finishDesignRun, realtimeRun]);
 
+  // The realtime stream can miss a run's end (seen with a run cancelled
+  // before it started), which left the sidebar on "AI is working..." for
+  // good. Checking the run status route as well settles the run either way;
+  // `finishDesignRun` ignores whichever of the two reports it second.
+  const [polledDesignRun, setPolledDesignRun] = useState<{
+    runId: string;
+    status: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!designRun || !projectId) return;
+    const { runId } = designRun;
+    let cancelled = false;
+
+    const timer = window.setInterval(async () => {
+      try {
+        const response = await fetch(
+          `/api/projects/${encodeURIComponent(projectId)}/runs/${encodeURIComponent(runId)}`,
+        );
+        if (!response.ok || cancelled) return;
+        const run = (await response.json()) as Partial<FinishedDesignRun> & {
+          isCompleted?: boolean;
+        };
+        if (cancelled || typeof run.status !== "string") return;
+
+        setPolledDesignRun({ runId, status: run.status });
+        if (!run.isCompleted) return;
+        finishDesignRun(
+          runId,
+          getDesignRunOutcome({
+            status: run.status,
+            isSuccess: run.isSuccess === true,
+            output: run.output,
+            error: run.error,
+          }),
+        );
+      } catch {
+        // A failed check is retried on the next tick.
+      }
+    }, DESIGN_RUN_POLL_INTERVAL_MS);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [designRun, finishDesignRun, projectId]);
+
+  const designRunStatus =
+    designRun && realtimeRun?.id === designRun.runId
+      ? realtimeRun.status
+      : designRun && polledDesignRun?.runId === designRun.runId
+        ? polledDesignRun.status
+        : null;
+  const designRunWaitingText =
+    designRunStatus && WAITING_RUN_STATUSES.has(designRunStatus)
+      ? "Waiting for the AI service to start the run..."
+      : null;
+
   const chatMessages = useMemo<ChatMessage[]>(() => {
     if (!chatFeedMessages) return [];
 
@@ -704,6 +778,9 @@ function AiSidebarContent({
         if (!response.ok) throw new Error(`Spec generation failed (${response.status})`);
         const { runId } = await response.json() as { runId: string };
 
+        // Without this, a run that never finished within the polling window
+        // fell out of the loop and was reported as "complete".
+        let completed = false;
         for (let attempt = 0; attempt < 60; attempt += 1) {
           await new Promise((resolve) => window.setTimeout(resolve, 1000));
           const runResponse = await fetch(
@@ -721,7 +798,13 @@ function AiSidebarContent({
             throw new Error("Spec generation completed with an error");
           }
           setSpecsRefreshKey((key) => key + 1);
+          completed = true;
           break;
+        }
+        if (!completed) {
+          throw new Error(
+            "Spec generation is taking longer than expected. It may still finish: check the Specs tab again in a moment.",
+          );
         }
       } catch (error) {
         failed = true;
@@ -948,7 +1031,8 @@ function AiSidebarContent({
               >
                 <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
                 <span className="truncate">
-                  {(designRun ? designStatusText : null) ?? "AI is working..."}
+                  {(designRun ? designStatusText ?? designRunWaitingText : null) ??
+                    "AI is working..."}
                 </span>
               </div>
             )}

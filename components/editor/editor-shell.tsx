@@ -93,7 +93,10 @@ function EditorShellContent({
       projectId={activeRoomId}
     >
       <StarterTemplatesProvider roomId={activeRoomId}>
-        <div className="flex h-screen flex-col overflow-hidden bg-base">
+        <div
+          className="group/editor flex h-screen flex-col overflow-hidden bg-base"
+          data-project-sidebar={isSidebarOpen ? "open" : "closed"}
+        >
           <EditorNavbar
             context={activeProject ? "workspace" : "editor-home"}
             isSidebarOpen={isSidebarOpen}

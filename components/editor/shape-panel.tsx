@@ -65,7 +65,7 @@ const SHAPES: ShapeItem[] = [
     height: 80,
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5">
-        <path d="M3 12a9 9 0 0 1 18 0v0a9 9 0 0 1-18 0Z" />
+        <rect x="2" y="7" width="20" height="10" rx="5" />
       </svg>
     ),
   },
@@ -90,7 +90,8 @@ const SHAPES: ShapeItem[] = [
     height: 110,
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5">
-        <path d="M21 12.5V12a9 9 0 0 0-9-9H3.5a9 9 0 0 0 0 18H12a9 9 0 0 0 9-9Z" />
+        {/* Pointy-top, matching the hexagon drawn on the canvas. */}
+        <path d="M12 3l7.5 4.5v9L12 21l-7.5-4.5v-9Z" />
       </svg>
     ),
   },
@@ -136,18 +137,21 @@ export function ShapePanel({ isAiSidebarOpen }: ShapePanelProps) {
   );
 
   return (
-    // The positioning layer spans only the visible canvas (left of an open AI
-    // sidebar, which is full width below `md`), so the panel is centered there
-    // and never sits over the sidebar. On narrow canvases it is raised above
-    // the bottom-left zoom bar instead of overlapping it.
+    // The positioning layer spans only the visible canvas: left of an open AI
+    // sidebar (full width below `md`) and right of an open projects sidebar
+    // (`data-project-sidebar` on the editor shell; an overlay below `md`), so
+    // the panel is centered there and never sits under either sidebar. When
+    // the canvas is too narrow to fit the panel beside the bottom-left zoom
+    // bar (~15rem wide), it is raised above the zoom bar instead.
     <div
       className={cn(
         "pointer-events-none fixed inset-x-0 bottom-0 z-20 @container",
+        "md:group-data-[project-sidebar=open]/editor:left-80",
         isAiSidebarOpen && "max-md:hidden md:right-80 lg:right-96",
       )}
     >
       <div
-        className="pointer-events-auto absolute bottom-6 left-1/2 -translate-x-1/2 @max-[34rem]:bottom-20"
+        className="pointer-events-auto absolute bottom-6 left-1/2 -translate-x-1/2 @max-[48rem]:bottom-20"
         aria-label="Shape panel"
         role="toolbar"
       >
