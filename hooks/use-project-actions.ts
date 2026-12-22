@@ -64,8 +64,22 @@ export function useProjectActions() {
   // the old route and can supersede the push), so we refresh only once the
   // pathname has actually changed.
   const refreshAfterNavigation = useRef(false);
+  // Set when a created project is being opened: the dialog stays open, showing
+  // that it is working, until the new project's page has loaded. Closing it
+  // before the navigation left the screen unchanged for a few seconds, which
+  // looked as if nothing was happening.
+  const closeDialogAfterNavigation = useRef(false);
 
   useEffect(() => {
+    if (closeDialogAfterNavigation.current) {
+      closeDialogAfterNavigation.current = false;
+      setActiveDialog(null);
+      setProjectNameState("");
+      setSuffix("");
+      setSelectedProject(null);
+      setIsLoading(false);
+      setError(null);
+    }
     if (refreshAfterNavigation.current) {
       refreshAfterNavigation.current = false;
       router.refresh();
@@ -143,10 +157,11 @@ export function useProjectActions() {
 
         const target = `/editor/${encodeURIComponent(id)}`;
 
-        reset();
         if (pathname === target) {
+          reset();
           router.refresh();
         } else {
+          closeDialogAfterNavigation.current = true;
           refreshAfterNavigation.current = true;
           router.push(target);
         }

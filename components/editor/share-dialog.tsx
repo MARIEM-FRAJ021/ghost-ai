@@ -224,6 +224,12 @@ function ShareDialog({
         ],
       });
       setEmail("");
+      // Clear the search too, so the invited address does not stay in the
+      // box looking as if it still has to be sent.
+      setSearchQuery("");
+      setSearchResults([]);
+      setCompletedSearchQuery(null);
+      setShowSearchResults(false);
       const listResponse = await request(url);
       const list: CollaboratorList = await listResponse.json();
       setData(list);

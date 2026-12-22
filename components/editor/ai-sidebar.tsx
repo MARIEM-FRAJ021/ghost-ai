@@ -303,7 +303,10 @@ export function AiSidebar({ isOpen, onClose, projectId }: AiSidebarProps) {
   }, [statusMessagesError]);
 
   useEffect(() => {
-    if (!feeds) return;
+    // Feed mutations go over the room's WebSocket and time out after 5s, so
+    // sending one while the room is reconnecting fails ("Feed mutation
+    // timeout"). This effect runs again once the room is connected.
+    if (!feeds || !isConnected) return;
 
     for (const { feedId, name } of REQUIRED_FEEDS) {
       if (
@@ -316,14 +319,18 @@ export function AiSidebar({ isOpen, onClose, projectId }: AiSidebarProps) {
       creatingFeedsRef.current.add(feedId);
       void createFeed(feedId, { metadata: { name } })
         .catch((error) => {
+          // Setting the error re-queries the feeds after a short delay and
+          // creates any that are still missing, so a slow connection only
+          // delays this. A warning, not an error: in development Next.js
+          // shows every console.error as an error overlay.
           setFeedCreationError(true);
-          console.error(`Failed to create ${name} feed`, error);
+          console.warn(`Could not create the ${name} feed yet; retrying.`, error);
         })
         .finally(() => {
           creatingFeedsRef.current.delete(feedId);
         });
     }
-  }, [createFeed, feeds]);
+  }, [createFeed, feeds, isConnected]);
 
   let chatLoadState: ChatLoadState;
   if (!hasConnected) {
@@ -656,7 +663,8 @@ function AiSidebarContent({
     try {
       await createFeedMessage(AI_STATUS_FEED_ID, { text });
     } catch (error) {
-      console.error("Failed to publish AI status", error);
+      // Only the shared status line is lost; the spec run itself goes on.
+      console.warn("Failed to publish AI status", error);
     }
   }
 

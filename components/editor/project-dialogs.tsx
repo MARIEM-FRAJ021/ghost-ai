@@ -75,7 +75,9 @@ export function ProjectDialogs() {
               form="project-dialog-form"
               disabled={!canSubmit || isLoading}
             >
-              {activeDialog === "create" ? "Create Project" : "Save Changes"}
+              {activeDialog === "create"
+                ? isLoading ? "Creating..." : "Create Project"
+                : isLoading ? "Saving..." : "Save Changes"}
             </Button>
           )}
         </>
