@@ -579,8 +579,11 @@ function CanvasNodeView({ id, data, selected }: NodeProps<CanvasNode>) {
       style.borderRadius = "9999px";
       break;
     case "diamond":
-      style.borderRadius = "0";
-      style.transform = "rotate(45deg)";
+      // Drawn by a clipped layer below (like the hexagon) instead of rotating
+      // the node, so the label, handles and color toolbar stay upright and the
+      // handles sit on the diamond's points.
+      style.background = "transparent";
+      style.boxShadow = "none";
       break;
     case "pill":
       style.borderRadius = "9999px";
@@ -607,13 +610,16 @@ function CanvasNodeView({ id, data, selected }: NodeProps<CanvasNode>) {
         setIsEditing(true);
       }}
     >
-      {shape === "hexagon" && (
+      {(shape === "hexagon" || shape === "diamond") && (
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
           style={{
             background: nodeColor,
-            clipPath: "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)",
+            clipPath:
+              shape === "hexagon"
+                ? "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)"
+                : "polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)",
             filter: "drop-shadow(0 2px 8px rgba(0, 0, 0, 0.3))",
           }}
         />
@@ -679,14 +685,14 @@ function CanvasNodeView({ id, data, selected }: NodeProps<CanvasNode>) {
               position={handlePosition}
               className="canvas-node-handle nodrag nopan"
               isConnectableStart={false}
-              style={{ width: 10, height: 10 }}
+              style={HANDLE_STYLE}
             />
             <Handle
               id={`${handlePosition}-source`}
               type="source"
               position={handlePosition}
               className="canvas-node-handle nodrag nopan"
-              style={{ width: 10, height: 10 }}
+              style={HANDLE_STYLE}
             />
           </React.Fragment>
         )
@@ -721,10 +727,7 @@ function CanvasNodeView({ id, data, selected }: NodeProps<CanvasNode>) {
           className="nodrag nopan absolute left-1/2 z-30 flex items-center gap-1 rounded-xl border border-surface-border/70 bg-elevated/95 p-1.5 shadow-xl backdrop-blur-md"
           style={{
             top: -46,
-            transform:
-              shape === "diamond"
-                ? "translateX(-50%) rotate(-45deg)"
-                : "translateX(-50%)",
+            transform: "translateX(-50%)",
           }}
           onPointerDown={(event) => event.stopPropagation()}
           onMouseDown={(event) => event.stopPropagation()}
@@ -816,6 +819,11 @@ function CanvasNodeView({ id, data, selected }: NodeProps<CanvasNode>) {
     </div>
   );
 }
+
+// The NodeResizer's edge lines are rendered after the handles and run right
+// through them; raising the handles keeps a drag from a handle starting a
+// connection (instead of a resize) while the node is selected.
+const HANDLE_STYLE: React.CSSProperties = { width: 10, height: 10, zIndex: 10 };
 
 const CANVAS_NODE_TYPES = {
   canvasNode: CanvasNodeView,
@@ -914,10 +922,10 @@ function CanvasEdgeView({
         id={id}
         path={edgePath}
         markerEnd={markerEnd ?? MarkerType.ArrowClosed}
-        interactionWidth={24}
-        onMouseEnter={() => setIsHovered(true)}
-        onMouseLeave={() => setIsHovered(false)}
-        onDoubleClick={openEditor}
+        // BaseEdge's own wide hit path sits on top of the visible path and has
+        // no handlers, so hover and double-click never reached the edge. The
+        // hit path below replaces it and carries the handlers.
+        interactionWidth={0}
         style={{
           stroke: selected
             ? "var(--accent-primary)"
@@ -929,6 +937,16 @@ function CanvasEdgeView({
           strokeLinecap: "round",
           strokeLinejoin: "round",
         }}
+      />
+      <path
+        d={edgePath}
+        fill="none"
+        stroke="transparent"
+        strokeWidth={24}
+        className="react-flow__edge-interaction"
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
+        onDoubleClick={openEditor}
       />
       <EdgeLabelRenderer>
         {(label || isActive || isEditing) && (
