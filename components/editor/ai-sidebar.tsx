@@ -788,9 +788,15 @@ function AiSidebarContent({
 
         // Without this, a run that never finished within the polling window
         // fell out of the loop and was reported as "complete".
+        // Free models can take several minutes, so poll for as long as the
+        // task may run (generate-spec maxDuration is 900s), slowing down after
+        // the first minute.
         let completed = false;
-        for (let attempt = 0; attempt < 60; attempt += 1) {
-          await new Promise((resolve) => window.setTimeout(resolve, 1000));
+        const pollUntil = Date.now() + 15 * 60 * 1000;
+        for (let attempt = 0; Date.now() < pollUntil; attempt += 1) {
+          await new Promise((resolve) =>
+            window.setTimeout(resolve, attempt < 30 ? 2000 : 5000),
+          );
           const runResponse = await fetch(
             `/api/projects/${encodeURIComponent(projectId)}/runs/${encodeURIComponent(runId)}`,
           );
