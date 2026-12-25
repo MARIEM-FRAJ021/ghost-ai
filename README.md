@@ -25,25 +25,7 @@ Ghost AI is a portfolio project and my first one with agentic AI. I built it wit
 
 ## How it works
 
-```mermaid
-flowchart LR
-    Browser["Browser<br/>Next.js, React Flow"]
-    API["API routes<br/>Next.js"]
-    Worker["Background tasks<br/>Trigger.dev"]
-    Room["Shared canvas<br/>Liveblocks"]
-    Model["AI model<br/>OpenRouter"]
-    DB[("PostgreSQL<br/>Prisma")]
-    Blob[("Vercel Blob")]
-
-    Browser <-->|live edits| Room
-    Browser -->|requests| API
-    API -->|check access| DB
-    API -->|save canvas| Blob
-    API -->|start task| Worker
-    Worker <-->|prompt and result| Model
-    Worker -->|draw the design| Room
-    Worker -->|store the spec| Blob
-```
+![Diagram: the browser edits a shared Liveblocks canvas and sends requests to the API routes. The API checks access in PostgreSQL, saves files to Vercel Blob and starts background tasks. The tasks prompt the AI model, draw on the canvas and store the spec.](docs/images/architecture.png)
 
 Clerk handles sign-in. The main design decisions:
 
