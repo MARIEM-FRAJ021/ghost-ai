@@ -2,7 +2,7 @@
 
 **Describe a system in plain English. An AI agent draws the architecture, your team edits it live, and the app turns the diagram into a technical spec.**
 
-[Watch the demo](https://drive.google.com/file/d/1pkGB-md4uvThyP2MgDRzlOizi_ttk6pZ/view?usp=sharing) · [How it works](#how-it-works) · [How I built it](#how-i-built-it-with-ai-agents) · [Run it locally](#run-it-locally)
+[Watch the demo](https://drive.google.com/file/d/1pkGB-md4uvThyP2MgDRzlOizi_ttk6pZ/view?usp=sharing) · [Open the app](https://ghostai-app.vercel.app) · [How it works](#how-it-works) · [How I built it](#how-i-built-it-with-ai-agents) · [Run it locally](#run-it-locally)
 
 ![A food delivery architecture drawn on the canvas by the AI agent](docs/images/ai-generated-design.jpg)
 
@@ -155,6 +155,7 @@ tests/        Automated tests
 
 ## Known limits
 
+- The AI features in the live app are not always switched on. The demo video shows them working.
 - Labels on links can overlap in dense diagrams.
 - AI speed and quality depend on the model. A spec can take several minutes with a free one.
 - Specs are saved one by one, with no version history or comparison.
